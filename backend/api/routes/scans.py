@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import get_current_user
@@ -67,11 +67,27 @@ async def trigger_scan(
 @router.get("/today", response_model=list[FlowScanResponse])
 @limiter.limit("10/minute")
 async def get_todays_scans(request: Request, db: AsyncSession = Depends(get_db)):
-    """Today's top 10 flow scans, each with its AI summary joined in."""
+    """
+    Top 10 flow scans from the most recent scan date, each with its AI
+    summary joined in.
+
+    Uses the latest scan_date <= today rather than requiring an exact match,
+    so weekends/holidays (no scan ran today) still return the last real scan
+    instead of an empty list.
+    """
+    latest_date = (
+        await db.execute(
+            select(func.max(FlowScan.scan_date)).where(FlowScan.scan_date <= date.today())
+        )
+    ).scalar_one_or_none()
+
+    if latest_date is None:
+        return []
+
     scans = (
         await db.execute(
             select(FlowScan)
-            .where(FlowScan.scan_date == date.today())
+            .where(FlowScan.scan_date == latest_date)
             .order_by(FlowScan.oi_ratio.desc())
             .limit(10)
         )
