@@ -71,7 +71,7 @@ const COPY: Record<Mode, { tag: string; h2: React.ReactNode; p: string; h1: stri
     h2: <>Your first scan is <em>waiting</em>.</>,
     p: "Start free. Get the daily ranked scan, an AI read on every setup, and a journal that tracks what actually works for you.",
     h1: "Start your free trial",
-    sub: "Seven days of the full product. No card required.",
+    sub: "30 days of the full product. No card required.",
   },
   reset: {
     tag: "Reset password",
@@ -85,7 +85,6 @@ const COPY: Record<Mode, { tag: string; h2: React.ReactNode; p: string; h1: stri
 const label: React.CSSProperties = { display: "block", fontFamily: mono, fontSize: 11, letterSpacing: "0.07em", textTransform: "uppercase", color: "var(--text-3)", margin: "0 0 7px" };
 const inputStyle: React.CSSProperties = { width: "100%", fontFamily: "var(--sans)", fontSize: 14.5, color: "var(--text)", background: "var(--surface-solid)", border: "1px solid var(--border-2)", borderRadius: 8, padding: "12px 13px" };
 const btn: React.CSSProperties = { width: "100%", cursor: "pointer", border: "none", fontFamily: "inherit", fontSize: 15, fontWeight: 600, color: "#faf6ee", background: "linear-gradient(135deg,var(--a1),var(--a2))", padding: 13, borderRadius: 8, boxShadow: "0 16px 36px -16px var(--a1)" };
-const btnGhost: React.CSSProperties = { width: "100%", cursor: "pointer", fontFamily: "inherit", fontSize: 14.5, fontWeight: 500, color: "var(--text)", background: "var(--surface)", border: "1px solid var(--border-2)", padding: 12, borderRadius: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 9 };
 const linkStyle: React.CSSProperties = { color: "var(--a1)", fontSize: 13, textDecoration: "none", fontWeight: 500, cursor: "pointer", background: "none", border: "none", fontFamily: "inherit", padding: 0 };
 
 const successBlock: React.CSSProperties = { display: "flex", gap: 11, background: "rgba(63,125,92,0.12)", border: "1px solid rgba(63,125,92,0.3)", borderRadius: 9, padding: "13px 15px", fontSize: 13.5, color: "#2f6b4a", lineHeight: 1.5, marginBottom: 22 };
@@ -272,23 +271,6 @@ function AuthInner() {
                   {busy ? "…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
                 </button>
               )}
-
-              {mode === "signin" ? (
-                <>
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, margin: "18px 0", color: "var(--text-3)", fontSize: 12 }}>
-                    <span style={{ flex: 1, height: 1, background: "var(--border)" }} />or<span style={{ flex: 1, height: 1, background: "var(--border)" }} />
-                  </div>
-                  <button style={btnGhost} onClick={() => flash("Google sign-in coming soon")}>
-                    <svg width={16} height={16} viewBox="0 0 24 24" aria-hidden="true">
-                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
-                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
-                      <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88z" />
-                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1A11 11 0 0 0 2.18 7.06l3.66 2.84C6.71 7.3 9.14 5.38 12 5.38z" />
-                    </svg>
-                    Continue with Google
-                  </button>
-                </>
-              ) : null}
 
               {mode === "signup" && !signupDone ? (
                 <p style={{ fontSize: 12.5, color: "var(--text-3)", marginTop: 14, textAlign: "center", lineHeight: 1.5 }}>
