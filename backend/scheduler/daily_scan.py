@@ -171,12 +171,14 @@ async def _create_ai_summary(scan_id: int, enriched: dict[str, Any]) -> int | No
 # Public entry point
 # ---------------------------------------------------------------------------
 
-async def run_daily_scan() -> list[int]:
+async def run_daily_scan(force: bool = False) -> list[int]:
     """
     Orchestrate the full nightly options scan pipeline.
 
     Steps
     ─────
+    0. Skip entirely if a scan already ran today, unless force=True (guards
+       against the scheduler and a manual trigger overlapping).
     1. Fetch the top-10 unusual-flow tickers via fetch_options_flow()
        (Tradier when TRADIER_API_KEY is set, else yfinance).
     2. For each ticker, concurrently fetch current price, IV rank, and news.
@@ -192,6 +194,22 @@ async def run_daily_scan() -> list[int]:
     """
     scan_start = time.perf_counter()
     logger.info("run_daily_scan: starting at %s UTC", datetime.now(tz=timezone.utc).isoformat())
+
+    # ── Step 0: skip if today's scan already ran ─────────────────────────────
+    if not force:
+        async with async_session() as session:
+            existing_id = (
+                await session.execute(
+                    select(FlowScan.id).where(FlowScan.scan_date == date.today()).limit(1)
+                )
+            ).scalar_one_or_none()
+        if existing_id is not None:
+            logger.info(
+                "run_daily_scan: a scan already ran today (flow_scan id=%d) — skipping. "
+                "Pass force=True to re-run anyway.",
+                existing_id,
+            )
+            return []
 
     # ── Step 1: options flow from the configured provider ───────────────────
     logger.info("run_daily_scan: fetching unusual options flow…")

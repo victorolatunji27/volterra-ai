@@ -3,13 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme, WIN } from "@/components/theme";
 import { Spark } from "@/components/charts";
-import { rescanIcon } from "@/components/icons";
 import EmptyState, { ClockIcon } from "@/components/EmptyState";
 import SetupCard from "@/components/SetupCard";
 import { InlineError, Sk } from "@/components/Skeleton";
-import { useToast } from "@/components/toast";
-import { apiSend, fetchSetups } from "@/lib/api";
-import { track } from "@/lib/posthog";
+import { fetchSetups } from "@/lib/api";
 import { DEMO_SETUPS, Setup } from "@/lib/demo";
 import { useWidth } from "@/lib/useWidth";
 
@@ -43,7 +40,7 @@ function StatCards({ topTicker, topScore, bullish, total }: { topTicker: string;
   );
 }
 
-function ScanningCards({ label = "Claude is re-scanning today's options flow…" }: { label?: string }) {
+function ScanningCards({ label }: { label: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {[0, 1, 2].map((i) => (
@@ -86,13 +83,10 @@ function StatCardSkeletons({ mid }: { mid: boolean }) {
 export default function ScanPage() {
   const w = useWidth();
   const mid = w < 1180;
-  const { flash } = useToast();
   const [setups, setSetups] = useState<Setup[]>(DEMO_SETUPS);
   const [empty, setEmpty] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
-  const scanTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alive = useRef(true);
 
   const load = useCallback(() => {
@@ -119,22 +113,6 @@ export default function ScanPage() {
     return () => { alive.current = false; };
   }, [load]);
 
-  const rescan = () => {
-    if (scanning) return;
-    track("rescan_triggered");
-    // Kick the real scan off server-side (auth required; best-effort in demo
-    // mode), then re-check for results after the skeleton animation.
-    apiSend("/api/scans/trigger", "POST").then((ok) => {
-      if (ok) flash("Re-scan started — fresh setups in a few minutes");
-    });
-    setScanning(true);
-    if (scanTimer.current) clearTimeout(scanTimer.current);
-    scanTimer.current = setTimeout(() => {
-      setScanning(false);
-      load();
-    }, 2100);
-  };
-
   const bullish = setups.filter((s) => s.bull).length;
   const dateStr = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(/,/g, " ·") + " · 6:30 AM ET";
 
@@ -147,9 +125,6 @@ export default function ScanPage() {
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
           <div style={{ fontFamily: mono, fontSize: 13, color: "var(--text-3)" }}>{dateStr}</div>
-          <button onClick={rescan} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 500, color: "var(--text)", background: "var(--surface-2)", border: "1px solid var(--border-2)", padding: "9px 15px", borderRadius: 7, display: "inline-flex", alignItems: "center", gap: 8, whiteSpace: "nowrap", flexShrink: 0 }}>
-            {rescanIcon} Re-scan
-          </button>
         </div>
       </div>
 
@@ -166,15 +141,15 @@ export default function ScanPage() {
         <div style={{ marginTop: 24 }}>
           <InlineError message={loadError} onRetry={() => { setLoading(true); load(); }} />
         </div>
-      ) : empty && !scanning ? (
+      ) : empty ? (
         /* Weekend / market closed / scan not yet run. */
         <div style={{ marginTop: 24 }}>
           <EmptyState
             icon={<ClockIcon />}
             heading="No scan today"
-            body="The scan runs every weekday at 6:30am ET. Check back then, or trigger a manual re-scan."
-            actionLabel="Re-scan"
-            onAction={rescan}
+            body="The scan runs every weekday at 6:30am ET. Check back then."
+            actionLabel="Reload"
+            onAction={() => { setLoading(true); load(); }}
           />
         </div>
       ) : (
@@ -188,15 +163,11 @@ export default function ScanPage() {
             <span style={{ fontSize: 13, color: "var(--text-3)" }}>Sorted by unusual activity score</span>
           </div>
 
-          {scanning ? (
-            <ScanningCards />
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-              {setups.map((s) => (
-                <SetupCard key={s.t} s={s} />
-              ))}
-            </div>
-          )}
+          <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+            {setups.map((s) => (
+              <SetupCard key={s.t} s={s} />
+            ))}
+          </div>
         </>
       )}
     </>

@@ -1,4 +1,5 @@
 # Router for options scan endpoints — trigger, list, and retrieve daily scan results.
+import os
 from datetime import date, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
@@ -13,6 +14,10 @@ from db.database import get_db
 from db.models import AiSummary, FlowScan, UserProfile
 
 router = APIRouter(tags=["scans"])
+
+# Emails allowed to manually trigger a scan. Empty by default, so nobody can
+# trigger one until this is set.
+ADMIN_EMAILS = {e.strip().lower() for e in os.getenv("ADMIN_EMAILS", "").split(",") if e.strip()}
 
 
 def _validate_ticker(ticker: str) -> str:
@@ -49,18 +54,23 @@ def _to_response(scan: FlowScan, summary: AiSummary | None) -> FlowScanResponse:
 async def trigger_scan(
     request: Request,
     background_tasks: BackgroundTasks,
+    force: bool = Query(default=False),
     user: UserProfile = Depends(get_current_user),
 ):
-    """Kick off a full scan immediately (authenticated, 3/hour per user).
+    """Kick off a full scan immediately (admin-only, 3/hour per user).
 
     The scan takes minutes (30 tickers + AI summaries), so it runs as a
-    background task and this returns as soon as it is scheduled.
+    background task and this returns as soon as it is scheduled. force=True
+    re-runs even if a scan already ran today.
     """
+    if user.email.lower() not in ADMIN_EMAILS:
+        raise HTTPException(status_code=403, detail="Admin access required")
+
     # Lazy import: keeps the heavy scan pipeline (yfinance/pandas) out of the
     # router's import path and makes the task easy to patch in tests.
     from scheduler.daily_scan import run_daily_scan
 
-    background_tasks.add_task(run_daily_scan)
+    background_tasks.add_task(run_daily_scan, force=force)
     return {"status": "started"}
 
 

@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 os.environ.setdefault("ENABLE_SCHEDULER", "false")
+os.environ.setdefault("ADMIN_EMAILS", "test@example.com")
 
 from api.deps import get_current_user  # noqa: E402
 from db.database import get_db  # noqa: E402
@@ -421,6 +422,14 @@ def test_trigger_scan_starts_background_scan(client):
     assert response.status_code == 200
     assert response.json() == {"status": "started"}
     scan.assert_awaited_once()  # TestClient runs background tasks post-response
+
+
+def test_trigger_scan_requires_admin_email(client):
+    non_admin = _fake_user()
+    non_admin.email = "nobody@example.com"
+    app.dependency_overrides[get_current_user] = lambda: non_admin
+    response = client.post("/api/scans/trigger")
+    assert response.status_code == 403
 
 
 def test_scans_invalid_ticker_returns_400(client):
