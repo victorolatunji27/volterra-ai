@@ -144,7 +144,7 @@ function AiAnalysis({ blocks }: { blocks: { t: string; b: string; warn?: boolean
           </div>
           <div>
             <div style={{ fontSize: 14, fontWeight: 600 }}>Claude analysis</div>
-            <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>Generated 6:30 AM ET · model claude</div>
+            <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>Generated every weekday morning · model claude</div>
           </div>
         </div>
         <button

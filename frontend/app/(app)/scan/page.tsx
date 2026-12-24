@@ -109,7 +109,7 @@ export default function ScanPage() {
   }, [load]);
 
   const bullish = setups.filter((s) => s.bull).length;
-  const dateStr = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(/,/g, " ·") + " · 6:30 AM ET";
+  const dateStr = new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(/,/g, " ·") + " · every weekday morning";
 
   return (
     <>
@@ -142,7 +142,7 @@ export default function ScanPage() {
           <EmptyState
             icon={<ClockIcon />}
             heading="No scan today"
-            body="The scan runs every weekday at 6:30am ET. Check back then."
+            body="The scan runs every weekday morning. Check back then."
             actionLabel="Reload"
             onAction={() => { setLoading(true); load(); }}
           />

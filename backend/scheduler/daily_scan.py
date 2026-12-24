@@ -534,7 +534,7 @@ async def run_weekly_reviews() -> int:
 def initialize_scheduler():
     """
     Start the in-process APScheduler:
-    06:30 UTC weekday scan, 06:45 UTC digest, 07:15 UTC strategy alerts,
+    06:30 UTC weekday scan, 12:30 UTC digest, 12:45 UTC strategy alerts,
     and 08:00 UTC Sunday weekly AI reviews.
 
     NOTE — Railway deployment: replace this with Railway Cron Jobs invoking
@@ -554,13 +554,13 @@ def initialize_scheduler():
     )
     scheduler.add_job(
         compose_and_send_digest,
-        CronTrigger(day_of_week="mon-fri", hour=6, minute=45),
+        CronTrigger(day_of_week="mon-fri", hour=12, minute=30),
         id="daily_digest",
         misfire_grace_time=3600,
     )
     scheduler.add_job(
         match_alerts,
-        CronTrigger(day_of_week="mon-fri", hour=7, minute=15),
+        CronTrigger(day_of_week="mon-fri", hour=12, minute=45),
         id="match_alerts",
         misfire_grace_time=3600,
     )

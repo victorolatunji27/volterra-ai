@@ -18,7 +18,7 @@ from config import TRADIER_API_KEY, TRADIER_BASE_URL, use_tradier
 WATCHLIST: list[str] = [
     "AAPL", "NVDA", "TSLA", "MSFT", "AMD", "META", "GOOGL", "AMZN", "SPY", "QQQ",
     "BABA", "NFLX", "DIS", "BA", "GS", "JPM", "XOM", "GLD", "COIN", "PLTR",
-    "SOFI", "RIVN", "NIO", "UBER", "LYFT", "ROKU", "SNAP", "TWTR", "HOOD", "MARA",
+    "SOFI", "RIVN", "NIO", "UBER", "LYFT", "ROKU", "SNAP", "HOOD", "MARA",
 ]
 
 MAX_RETRIES = 2
