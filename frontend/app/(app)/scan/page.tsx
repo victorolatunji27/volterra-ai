@@ -8,7 +8,6 @@ import SetupCard from "@/components/SetupCard";
 import { InlineError, Sk } from "@/components/Skeleton";
 import { fetchSetups } from "@/lib/api";
 import { DEMO_SETUPS, Setup } from "@/lib/demo";
-import { useWidth } from "@/lib/useWidth";
 
 const mono = "var(--mono)";
 
@@ -17,8 +16,6 @@ function StatCards({ topTicker, topScore, bullish, total }: { topTicker: string;
   const cards = [
     { label: "Top setup", big: topTicker, sub: `unusual score ${topScore}`, spark: [20, 24, 27, 31, 34, 38, 42, 46], col: ac.a1 },
     { label: "Bullish setups", big: String(bullish), sub: `of ${total} scanned`, spark: [3, 4, 4, 5, 6, 6, 7, 7], col: WIN },
-    { label: "Saved today", big: "3", sub: "in your journal", spark: [0, 1, 1, 2, 2, 2, 3, 3], col: ac.a2 },
-    { label: "Market sentiment", big: "Risk-on", sub: "breadth +0.73%", spark: [44, 45, 46, 45, 47, 48, 49, 51], col: WIN },
   ];
   return (
     <>
@@ -66,10 +63,10 @@ function ScanningCards({ label }: { label: string }) {
 }
 
 /** Shape-matched skeleton for the stat card row. */
-function StatCardSkeletons({ mid }: { mid: boolean }) {
+function StatCardSkeletons() {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: mid ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 16, marginBottom: 14 }}>
-      {[0, 1, 2, 3].map((i) => (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 16, marginBottom: 14 }}>
+      {[0, 1].map((i) => (
         <div key={i} style={{ padding: "18px 18px 16px", borderRadius: 9, border: "1px solid var(--border)", background: "var(--surface)", boxShadow: "var(--shadow)" }}>
           <Sk h={12} w="45%" style={{ marginBottom: 12 }} />
           <Sk h={26} w="60%" style={{ marginBottom: 9 }} />
@@ -81,8 +78,6 @@ function StatCardSkeletons({ mid }: { mid: boolean }) {
 }
 
 export default function ScanPage() {
-  const w = useWidth();
-  const mid = w < 1180;
   const [setups, setSetups] = useState<Setup[]>(DEMO_SETUPS);
   const [empty, setEmpty] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,8 +93,8 @@ export default function ScanPage() {
         setEmpty(r.empty);
       })
       .catch((err) => {
-        // Only genuinely rejectable paths land here (e.g. PaywallError) —
-        // plain network failure resolves to demo data inside fetchSetups.
+        // PaywallError, or a real API failure when Supabase is configured —
+        // plain network failure resolves to demo data only in demo mode.
         if (alive.current) setLoadError(err instanceof Error ? err.message : "Failed to load setups.");
       })
       .finally(() => {
@@ -120,7 +115,7 @@ export default function ScanPage() {
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 14, marginBottom: 28 }}>
         <div style={{ flexShrink: 0 }}>
-          <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.12, letterSpacing: "-0.03em", margin: "0 0 6px", whiteSpace: "nowrap" }}>Good morning, Alex.</h1>
+          <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.12, letterSpacing: "-0.03em", margin: "0 0 6px", whiteSpace: "nowrap" }}>Good morning.</h1>
           <p style={{ fontSize: 15.5, color: "var(--text-2)", margin: 0 }}>Here are today&apos;s top flow setups.</p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
@@ -131,7 +126,7 @@ export default function ScanPage() {
       {loading ? (
         /* Initial fetch in flight — shape-matched skeleton, never blank. */
         <>
-          <StatCardSkeletons mid={mid} />
+          <StatCardSkeletons />
           <div style={{ margin: "30px 0 16px" }}>
             <Sk h={16} w={180} />
           </div>
@@ -154,7 +149,7 @@ export default function ScanPage() {
         </div>
       ) : (
         <>
-          <div style={{ display: "grid", gridTemplateColumns: mid ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 16, marginBottom: 14 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 16, marginBottom: 14 }}>
             <StatCards topTicker={setups[0]?.t ?? "—"} topScore={setups[0]?.score ?? 0} bullish={bullish} total={setups.length} />
           </div>
 

@@ -1,13 +1,15 @@
 "use client";
 // API-first data layer with demo fallback.
 //
-// Each fetcher tries the FastAPI backend (NEXT_PUBLIC_API_URL); on any
-// network error, non-2xx, or empty payload it returns the design's
-// illustrative demo data with { demo: true } so callers can tell.
+// Each fetcher tries the FastAPI backend (NEXT_PUBLIC_API_URL). Without
+// Supabase configured (demo mode), a network error, non-2xx, or empty
+// payload returns the design's illustrative demo data with { demo: true }
+// so callers can tell. With Supabase configured (a real deployment), the
+// same failures throw instead, so callers surface a real error state.
 import * as Sentry from "@sentry/nextjs";
 
 import { notifyApiError } from "@/components/toast";
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   DEMO_SETUPS, DEMO_JOURNAL, DEMO_TICKER_SERIES, DEMO_EQUITY,
   DEMO_STRATEGY_PERF, DEMO_TICKER_PERF, DEMO_ANALYTICS_OVERVIEW,
@@ -18,7 +20,7 @@ import { WIN, LOSS, WARN } from "@/components/theme";
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-const TIMEOUT_MS = 4000;
+const TIMEOUT_MS = 12000;
 
 /** Thrown when an authenticated API call returns HTTP 402 (Pro-only). */
 export class PaywallError extends Error {
@@ -47,17 +49,24 @@ async function apiGet<T>(path: string): Promise<T | null> {
       headers: await authHeaders(),
     });
   } catch (err) {
-    // Captured (no-op without a DSN) but NOT rethrown: callers rely on the
-    // null return to fall back to demo data when the API is unreachable.
+    // Captured (no-op without a DSN). When Supabase isn't configured this is
+    // a demo deployment — callers fall back to demo data on a null return.
+    // When it IS configured, this is a real deployment with real users, so
+    // rethrow and let callers surface an error state instead of masking it.
     Sentry.captureException(err);
+    if (isSupabaseConfigured) throw err;
     return null;
   }
   if (res.status === 402) await throwPaywall(res);
-  if (!res.ok) return null;
+  if (!res.ok) {
+    if (isSupabaseConfigured) throw new Error(`Request failed (${res.status}).`);
+    return null;
+  }
   try {
     return (await res.json()) as T;
   } catch (err) {
     Sentry.captureException(err);
+    if (isSupabaseConfigured) throw err;
     return null;
   }
 }
