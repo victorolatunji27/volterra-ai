@@ -119,6 +119,9 @@ async def create_journal_entry(
     await db.flush()
     await db.refresh(entry)
 
+    # A new entry changes the trade count — bust the cached analytics aggregates.
+    await invalidate_analytics_cache(user.id)
+
     return _to_response(entry, summary)
 
 
@@ -206,4 +209,8 @@ async def delete_journal_entry(
     entry = await _get_entry_for_write(db, entry_id, user)
     entry.deleted_at = datetime.now(tz=timezone.utc)
     await db.flush()
+
+    # A removed entry changes the trade count — bust the cached analytics aggregates.
+    await invalidate_analytics_cache(user.id)
+
     return Response(status_code=204)

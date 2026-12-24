@@ -379,9 +379,11 @@ def test_delete_journal_entry_soft_deletes(client):
     entry = _fake_journal_entry(user.id)
     app.dependency_overrides[get_current_user] = lambda: user
     app.dependency_overrides[get_db] = _db_returning(_FakeResult(scalar_one_or_none=entry))
-    response = client.delete("/api/journal/1")
+    with patch("api.routes.journal.invalidate_analytics_cache", new=AsyncMock()) as invalidate:
+        response = client.delete("/api/journal/1")
     assert response.status_code == 204
     assert entry.deleted_at is not None     # soft delete, not removed
+    invalidate.assert_awaited_once_with(user.id)
 
 
 def test_delete_journal_entry_not_owned_returns_404(client):
