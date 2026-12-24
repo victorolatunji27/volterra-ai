@@ -10,5 +10,9 @@ COPY . .
 
 EXPOSE 8000
 
-# --no-access-log keeps Railway logs quiet; Sentry captures errors instead.
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]
+# Shell form so ${PORT} expands at container start (Railway injects it);
+# JSON-array form would pass the literal string "${PORT:-8000}" to uvicorn.
+# --proxy-headers/--forwarded-allow-ips trust Railway's proxy for client IPs
+# (used by the rate limiter). --no-access-log keeps logs quiet; Sentry
+# captures errors instead.
+CMD uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips '*' --no-access-log
