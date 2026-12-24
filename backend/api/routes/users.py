@@ -59,7 +59,7 @@ async def send_test_alert(
     if BILLING_ENABLED and user.tier != "pro":
         raise HTTPException(status_code=403, detail="Strategy alerts are a Pro feature")
 
-    sent = send_digest([user.email], TEST_ALERT_HTML, "VolterraAI test alert")
+    sent = await send_digest([user.email], TEST_ALERT_HTML, "VolterraAI test alert")
     if not sent:
         raise HTTPException(status_code=502, detail="Failed to send test alert email")
 

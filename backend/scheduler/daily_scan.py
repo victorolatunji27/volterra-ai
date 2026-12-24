@@ -386,7 +386,7 @@ async def compose_and_send_digest() -> bool:
         html = build_digest_html(scans)
         subject = build_digest_subject()
 
-        sent = send_digest(recipients, html, subject)
+        sent = await send_digest(recipients, html, subject)
         if not sent:
             logger.error("compose_and_send_digest: send_digest reported failure.")
             # The Resend SDK path only surfaces success/failure, not a status

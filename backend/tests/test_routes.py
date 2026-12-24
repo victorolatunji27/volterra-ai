@@ -436,7 +436,7 @@ def test_scans_days_above_max_returns_422(authed_client):
 
 def test_test_alert_open_to_free_tier_when_billing_disabled(authed_client):
     # Free-tier launch (BILLING_ENABLED defaults False): no Pro gate.
-    with patch("api.routes.users.send_digest", return_value=True):
+    with patch("api.routes.users.send_digest", new=AsyncMock(return_value=True)):
         response = authed_client.post("/api/users/me/test-alert")
     assert response.status_code == 200
     assert response.json() == {"sent": True}

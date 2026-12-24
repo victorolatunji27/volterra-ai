@@ -1,4 +1,6 @@
 # Builds and sends the daily market digest email to subscribed users.
+import asyncio
+import html
 import logging
 import os
 from datetime import date
@@ -41,8 +43,8 @@ def _scan_block(scan: dict) -> str:
     price_str = f"${price:,.2f}" if isinstance(price, (int, float)) else "N/A"
     oi_ratio = scan.get("oi_ratio") or 0.0
     dot_color = _flow_dot_color(scan.get("call_put_ratio"))
-    setup_summary = scan.get("setup_summary") or "No AI summary available for this scan."
-    risk_note = scan.get("risk_note") or ""
+    setup_summary = html.escape(scan.get("setup_summary") or "No AI summary available for this scan.")
+    risk_note = html.escape(scan.get("risk_note") or "")
 
     risk_block = ""
     if risk_note:
@@ -97,6 +99,7 @@ def build_digest_html(scans: list[dict]) -> str:
     """
     today_str = date.today().strftime("%A, %B %-d, %Y")
     entries = "".join(_scan_block(s) for s in scans[:MAX_DIGEST_ENTRIES])
+    preferences_link = f"{APP_BASE_URL}/settings"
 
     return (
         '<table width="100%" cellpadding="0" cellspacing="0" border="0" '
@@ -119,18 +122,20 @@ def build_digest_html(scans: list[dict]) -> str:
         'padding: 24px 0 6px 0; line-height: 17px;">This is not financial advice. '
         "VolterraAI provides analysis tools, not recommendations.</td></tr>"
         '<tr><td style="font-family: Arial, sans-serif; font-size: 12px; color: #9ca3af;">'
-        'Manage email preferences: <a href="{preferences_link}" style="color: #6b7280;">'
-        "{preferences_link}</a></td></tr>"
+        f'Manage email preferences: <a href="{preferences_link}" style="color: #6b7280;">'
+        f"{preferences_link}</a></td></tr>"
         "</table></td></tr></table>"
     )
 
 
-def send_digest(recipients: list[str], html: str, subject: str) -> bool:
+async def send_digest(recipients: list[str], html: str, subject: str) -> bool:
     """
-    Send *html* to *recipients* via Resend. Returns True on success.
+    Send *html* to each of *recipients* via Resend, one message per recipient.
 
-    Imports resend lazily so the rest of the mailer works (and tests run)
-    without the SDK installed or RESEND_API_KEY set.
+    Returns True only if every send succeeded. Imports resend lazily so the
+    rest of the mailer works (and tests run) without the SDK installed or
+    RESEND_API_KEY set. The sync Resend call is offloaded to a thread so it
+    never blocks the event loop.
     """
     if not recipients:
         logger.warning("send_digest: no recipients — skipping send.")
@@ -148,18 +153,24 @@ def send_digest(recipients: list[str], html: str, subject: str) -> bool:
 
     resend.api_key = RESEND_API_KEY
 
-    try:
-        result = resend.Emails.send({
-            "from": DIGEST_FROM_ADDRESS,
-            "to": recipients,
-            "subject": subject,
-            "html": html,
-        })
-        logger.info(
-            "send_digest: sent to %d recipient(s), resend id=%s",
-            len(recipients), (result or {}).get("id"),
-        )
-        return True
-    except Exception as exc:
-        logger.error("send_digest: Resend send failed — %s", exc, exc_info=True)
-        return False
+    all_sent = True
+    for recipient in recipients:
+        try:
+            result = await asyncio.to_thread(
+                resend.Emails.send,
+                {
+                    "from": DIGEST_FROM_ADDRESS,
+                    "to": [recipient],
+                    "subject": subject,
+                    "html": html,
+                },
+            )
+            logger.info(
+                "send_digest: sent to %s, resend id=%s",
+                recipient, (result or {}).get("id"),
+            )
+        except Exception as exc:
+            logger.error("send_digest: Resend send failed for %s — %s", recipient, exc, exc_info=True)
+            all_sent = False
+
+    return all_sent
