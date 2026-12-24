@@ -12,9 +12,9 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "")
-DIGEST_FROM_ADDRESS: str = os.getenv("DIGEST_FROM_ADDRESS", "VolterraAI <digest@volterraai.com>")
+DIGEST_FROM_ADDRESS: str = os.getenv("DIGEST_FROM_ADDRESS", "VolterraAI <digest@volterraai.net>")
 # Public site URL used for links inside emails (no trailing slash).
-APP_BASE_URL: str = os.getenv("APP_BASE_URL", "https://volterraai.com").rstrip("/")
+APP_BASE_URL: str = os.getenv("APP_BASE_URL", "https://volterraai.net").rstrip("/")
 
 MAX_DIGEST_ENTRIES = 5
 

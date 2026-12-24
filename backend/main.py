@@ -118,7 +118,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 # Only local dev and the production site; ALLOWED_ORIGINS overrides for other
 # deployments (e.g. a Vercel preview URL) without a code change.
 DEFAULT_ALLOWED_ORIGINS = (
-    "http://localhost:3000,https://volterraai.com,https://www.volterraai.com"
+    "http://localhost:3000,https://volterraai.net,https://www.volterraai.net"
 )
 allowed_origins = [
     origin.strip()

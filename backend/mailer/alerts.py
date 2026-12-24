@@ -14,7 +14,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 RESEND_API_KEY: str = os.getenv("RESEND_API_KEY", "")
-ALERT_FROM_ADDRESS: str = os.getenv("ALERT_FROM_ADDRESS", "alerts@volterraai.com")
+ALERT_FROM_ADDRESS: str = os.getenv("ALERT_FROM_ADDRESS", "alerts@volterraai.net")
 RESEND_EMAILS_URL = "https://api.resend.com/emails"
 
 
