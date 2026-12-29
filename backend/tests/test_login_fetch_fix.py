@@ -221,7 +221,7 @@ def test_middleware_normalizes_and_fails_closed():
 def test_api_layer_uses_normalized_base_url_and_keeps_real_error_behavior():
     src = _read("lib/api.ts")
     assert "apiBaseUrl(process.env.NEXT_PUBLIC_API_URL)" in src
-    assert "throw isNetworkError(err) ? unreachable() : err" in src
+    assert "throw isNetworkError(err) ? unreachable(err) : err" in src
     assert "if (isSupabaseConfigured) throw new Error(`Request failed (${res.status}).`)" in src
     assert 'TIMEOUT_MS = 12000' in src
 

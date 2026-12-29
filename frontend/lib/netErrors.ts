@@ -16,6 +16,17 @@ export function isNetworkError(e: unknown): boolean {
   return NETWORK_RE.test(msg);
 }
 
+/** True when the request was abandoned because it took too long. */
+export function isTimeoutError(e: unknown): boolean {
+  if (!(e instanceof Error)) return false;
+  return e.name === "TimeoutError" || /timed out/i.test(e.message);
+}
+
+/** The API accepted the connection but didn't answer in time. */
+export function apiTimeoutMessage(apiUrl: string): string {
+  return `The VolterraAI API took too long to respond. Open ${apiUrl}/health/ready to see which part is failing.`;
+}
+
 /** Message for a failed backend call. Names the fix when the API URL was never set. */
 export function apiUnreachableMessage(apiUrl: string, pageHost?: string): string {
   const pageIsLocal = !pageHost || LOCAL_PAGE.test(pageHost);

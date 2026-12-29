@@ -1,4 +1,5 @@
 # Shared FastAPI dependencies — database sessions, current-user injection, rate-limit guards.
+import asyncio
 import logging
 import os
 import uuid
@@ -29,12 +30,17 @@ _CREDENTIALS_ERROR = HTTPException(status_code=401, detail="Invalid or expired t
 # Supabase signing key takes to be picked up without a restart).
 _jwks_client: PyJWKClient | None = None
 
+# PyJWT's default is 30s, longer than the browser waits for the whole request.
+JWKS_TIMEOUT_S = 5
+
 
 def _get_jwks_client() -> PyJWKClient:
     global _jwks_client
     if _jwks_client is None:
         _jwks_client = PyJWKClient(
-            f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json", lifespan=3600
+            f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json",
+            lifespan=3600,
+            timeout=JWKS_TIMEOUT_S,
         )
     return _jwks_client
 
@@ -108,7 +114,9 @@ async def get_current_user(
         raise _CREDENTIALS_ERROR
 
     try:
-        payload = decode_token(token)
+        # The key lookup is a blocking HTTP call; run it in a thread so one
+        # slow fetch can't stall every other request on the server.
+        payload = await asyncio.to_thread(decode_token, token)
     except jwt.PyJWTError as exc:
         logger.info("get_current_user: JWT validation failed — %s", exc)
         raise _CREDENTIALS_ERROR from exc

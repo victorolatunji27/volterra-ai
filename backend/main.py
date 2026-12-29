@@ -1,4 +1,5 @@
 # Entry point for the Volterra AI FastAPI application; wires up routers and app lifecycle events.
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -164,3 +166,45 @@ app.include_router(demo_router, prefix="/api/demo")
 @app.get("/health")
 async def health():
     return {"status": "ok", "timestamp": datetime.now(tz=timezone.utc).isoformat()}
+
+
+async def _check_database() -> tuple[str, str]:
+    """(database, profiles_table) status. Only error class names are reported,
+    never messages, so hosts and credentials can't leak."""
+    try:
+        async with engine.connect() as conn:
+            try:
+                await conn.execute(text("SELECT id, full_name FROM user_profiles LIMIT 1"))
+            except Exception as exc:  # noqa: BLE001
+                name = type(exc).__name__
+                if "Undefined" in name or "ProgrammingError" in name:
+                    return "ok", f"error ({name}): run migrations 001-004 in Supabase"
+                return "ok", f"error ({name})"
+        return "ok", "ok"
+    except Exception as exc:  # noqa: BLE001
+        name = type(exc).__name__
+        hint = "check DB_HOST, DB_PORT, DB_USER and DB_PASSWORD in Railway"
+        return f"error ({name}): {hint}", "unknown"
+
+
+async def _check_auth_keys() -> str:
+    from api import deps
+
+    if not deps.SUPABASE_URL:
+        return "error: SUPABASE_URL is not set in Railway"
+    try:
+        jwk_set = await asyncio.to_thread(deps._get_jwks_client().get_jwk_set)
+        return "ok" if jwk_set.keys else "error: no signing keys; check SUPABASE_URL"
+    except Exception as exc:  # noqa: BLE001
+        return f"error ({type(exc).__name__}): check SUPABASE_URL in Railway"
+
+
+@app.get("/health/ready")
+@limiter.limit("20/minute")
+async def health_ready(request: Request):
+    """Checks what /health doesn't: the database, the migrations and the
+    Supabase signing keys. Open it in a browser when the app can't load data."""
+    (database, profiles), auth_keys = await asyncio.gather(_check_database(), _check_auth_keys())
+    body = {"database": database, "profiles_table": profiles, "auth_keys": auth_keys}
+    ok = all(v == "ok" for v in body.values())
+    return JSONResponse(status_code=200 if ok else 503, content={"status": "ok" if ok else "error", **body})

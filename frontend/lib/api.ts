@@ -11,7 +11,7 @@ import * as Sentry from "@sentry/nextjs";
 import { notifyApiError } from "@/components/toast";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { apiBaseUrl } from "@/lib/env";
-import { apiUnreachableMessage, isNetworkError } from "@/lib/netErrors";
+import { apiTimeoutMessage, apiUnreachableMessage, isNetworkError, isTimeoutError } from "@/lib/netErrors";
 import {
   DEMO_SETUPS, DEMO_JOURNAL, DEMO_TICKER_SERIES, DEMO_EQUITY,
   DEMO_STRATEGY_PERF, DEMO_TICKER_PERF, DEMO_ANALYTICS_OVERVIEW,
@@ -26,7 +26,8 @@ export const API_URL = apiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 const TIMEOUT_MS = 12000;
 
 /** Readable message for a failed fetch to the backend. */
-function unreachable(): Error {
+function unreachable(err?: unknown): Error {
+  if (isTimeoutError(err)) return new Error(apiTimeoutMessage(API_URL));
   const host = typeof window !== "undefined" ? window.location.hostname : undefined;
   return new Error(apiUnreachableMessage(API_URL, host));
 }
@@ -63,7 +64,7 @@ async function apiGet<T>(path: string): Promise<T | null> {
     // When it IS configured, this is a real deployment with real users, so
     // rethrow and let callers surface an error state instead of masking it.
     Sentry.captureException(err);
-    if (isSupabaseConfigured) throw isNetworkError(err) ? unreachable() : err;
+    if (isSupabaseConfigured) throw isNetworkError(err) ? unreachable(err) : err;
     return null;
   }
   if (res.status === 402) await throwPaywall(res);
@@ -94,7 +95,7 @@ export async function apiSend(path: string, method: string, body?: unknown): Pro
     // deployment has real users who need to know the save did not happen.
     Sentry.captureException(err);
     if (isSupabaseConfigured) {
-      notifyApiError(isNetworkError(err) ? unreachable().message : "Request failed. Please try again.");
+      notifyApiError(isNetworkError(err) ? unreachable(err).message : "Request failed. Please try again.");
     }
     return false;
   }
