@@ -4,14 +4,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { cleanEnv, supabaseUrl } from "@/lib/env";
+
 const PROTECTED_PREFIXES = ["/scan", "/journal", "/analytics", "/alerts", "/settings"];
 
 export async function middleware(request: NextRequest) {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = cleanEnv(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
 
   // Demo mode — no Supabase project wired up, nothing to enforce.
-  if (!url || !anonKey) return NextResponse.next();
+  if (!cleanEnv(rawUrl) || !anonKey) return NextResponse.next();
+
+  // Same normalization as the browser client. A value that still can't be
+  // parsed fails closed: protected routes must not open up on bad config.
+  const url = supabaseUrl(rawUrl);
+  if (!url) return new NextResponse("Auth is misconfigured.", { status: 500 });
 
   let response = NextResponse.next({ request });
 

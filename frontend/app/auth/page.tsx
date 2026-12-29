@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { LOSS } from "@/components/theme";
 import { useToast } from "@/components/toast";
 import { fetchMe, invalidateMe } from "@/lib/api";
+import { SIGN_IN_UNREACHABLE, isNetworkError } from "@/lib/netErrors";
 import { identifyUser } from "@/lib/posthog";
 import { getSupabase } from "@/lib/supabase";
 
@@ -122,8 +123,25 @@ function AuthInner() {
     setSignupDone(false);
   };
 
+  // Wraps the real handler so a thrown error (bad config, network) shows up in
+  // the form and never leaves the button stuck on "…".
   const submit = async () => {
     if (busy) return;
+    try {
+      await run();
+    } catch (e) {
+      setBusy(false);
+      setError(
+        isNetworkError(e)
+          ? SIGN_IN_UNREACHABLE
+          : e instanceof Error
+            ? e.message
+            : "Something went wrong. Please try again.",
+      );
+    }
+  };
+
+  const run = async () => {
     setError(null);
     const supabase = getSupabase();
 
@@ -138,7 +156,7 @@ function AuthInner() {
       const { data, error: err } = await supabase.auth.signInWithPassword({ email, password });
       setBusy(false);
       if (err) {
-        setError(err.message);
+        setError(isNetworkError(err) ? SIGN_IN_UNREACHABLE : err.message);
         return;
       }
       if (data.user) {
@@ -170,7 +188,7 @@ function AuthInner() {
       });
       setBusy(false);
       if (err) {
-        setError(err.message);
+        setError(isNetworkError(err) ? SIGN_IN_UNREACHABLE : err.message);
         return;
       }
       // No redirect, no form clear — just swap the submit area for the notice.

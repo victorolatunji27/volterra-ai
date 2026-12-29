@@ -10,6 +10,8 @@ import * as Sentry from "@sentry/nextjs";
 
 import { notifyApiError } from "@/components/toast";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { apiBaseUrl } from "@/lib/env";
+import { apiUnreachableMessage, isNetworkError } from "@/lib/netErrors";
 import {
   DEMO_SETUPS, DEMO_JOURNAL, DEMO_TICKER_SERIES, DEMO_EQUITY,
   DEMO_STRATEGY_PERF, DEMO_TICKER_PERF, DEMO_ANALYTICS_OVERVIEW,
@@ -18,9 +20,16 @@ import {
 } from "./demo";
 import { WIN, LOSS, WARN } from "@/components/theme";
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+// Normalized so a pasted trailing slash or missing https:// can't break requests.
+export const API_URL = apiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
 
 const TIMEOUT_MS = 12000;
+
+/** Readable message for a failed fetch to the backend. */
+function unreachable(): Error {
+  const host = typeof window !== "undefined" ? window.location.hostname : undefined;
+  return new Error(apiUnreachableMessage(API_URL, host));
+}
 
 /** Thrown when an authenticated API call returns HTTP 402 (Pro-only). */
 export class PaywallError extends Error {
@@ -54,7 +63,7 @@ async function apiGet<T>(path: string): Promise<T | null> {
     // When it IS configured, this is a real deployment with real users, so
     // rethrow and let callers surface an error state instead of masking it.
     Sentry.captureException(err);
-    if (isSupabaseConfigured) throw err;
+    if (isSupabaseConfigured) throw isNetworkError(err) ? unreachable() : err;
     return null;
   }
   if (res.status === 402) await throwPaywall(res);
@@ -81,8 +90,12 @@ export async function apiSend(path: string, method: string, body?: unknown): Pro
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
-    // Network unreachable = demo mode — no error toast, callers fall back.
+    // Unreachable backend: silent in demo mode (callers fall back), but a real
+    // deployment has real users who need to know the save did not happen.
     Sentry.captureException(err);
+    if (isSupabaseConfigured) {
+      notifyApiError(isNetworkError(err) ? unreachable().message : "Request failed. Please try again.");
+    }
     return false;
   }
   if (res.status === 402) await throwPaywall(res);

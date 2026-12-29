@@ -6,15 +6,27 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+import { cleanEnv, supabaseUrl } from "@/lib/env";
 
-export const isSupabaseConfigured = Boolean(url && anonKey);
+// Keep the literal process.env.NEXT_PUBLIC_* reads: Next inlines them at build.
+const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const rawKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+// Quotes, whitespace, a trailing slash or a /rest/v1 path pasted into Vercel
+// would otherwise point the browser at a URL that never answers.
+const url = supabaseUrl(rawUrl);
+const anonKey = cleanEnv(rawKey);
+
+export const isSupabaseConfigured = Boolean(cleanEnv(rawUrl) && anonKey);
 
 let client: SupabaseClient | null = null;
 
 export function getSupabase(): SupabaseClient | null {
   if (!isSupabaseConfigured) return null;
-  if (!client) client = createBrowserClient(url as string, anonKey as string);
+  if (!url) {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL is not a valid URL. Fix it in Vercel and redeploy.",
+    );
+  }
+  if (!client) client = createBrowserClient(url, anonKey);
   return client;
 }
