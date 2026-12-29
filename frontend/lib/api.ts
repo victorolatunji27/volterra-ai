@@ -403,6 +403,7 @@ export async function fetchAnalytics(): Promise<AnalyticsData> {
 export interface Me {
   id: string;
   email: string;
+  full_name: string | null;
   tier: string;
   created_at: string;
   strategy_tags: string[] | null;
@@ -416,7 +417,14 @@ let mePromise: Promise<Me | null> | null = null;
  */
 export function fetchMe(): Promise<Me | null> {
   if (!mePromise) {
-    mePromise = apiGet<Me>("/api/users/me").catch(() => null);
+    mePromise = apiGet<Me>("/api/users/me")
+      .catch(() => null)
+      .then((me) => {
+        // On a real deployment null means the request failed. Don't cache
+        // that, or Retry and later page loads would keep returning the failure.
+        if (me === null && isSupabaseConfigured) mePromise = null;
+        return me;
+      });
   }
   return mePromise;
 }
@@ -424,6 +432,13 @@ export function fetchMe(): Promise<Me | null> {
 /** Drop the memoized /me — call after anything that mutates the profile. */
 export function invalidateMe(): void {
   mePromise = null;
+}
+
+/** PATCH /api/users/me — set the display name. False on failure (already toasted). */
+export async function saveProfileName(fullName: string): Promise<boolean> {
+  const ok = await apiSend("/api/users/me", "PATCH", { full_name: fullName });
+  if (ok) invalidateMe();
+  return ok;
 }
 
 // ---------------------------------------------------------------------------

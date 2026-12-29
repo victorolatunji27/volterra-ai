@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.deps import get_current_user
 from api.limiter import limiter, user_or_ip_key
-from api.schemas import UpdateStrategyTagsRequest, UserProfileResponse
+from api.schemas import UpdateProfileRequest, UpdateStrategyTagsRequest, UserProfileResponse
 from config import BILLING_ENABLED
 from db.database import get_db
 from db.models import UserProfile
@@ -28,6 +28,21 @@ TEST_ALERT_HTML = (
 @router.get("/me", response_model=UserProfileResponse)
 @limiter.limit("30/minute", key_func=user_or_ip_key)
 async def get_me(request: Request, user: UserProfile = Depends(get_current_user)):
+    return user
+
+
+@router.patch("/me", response_model=UserProfileResponse)
+@limiter.limit("10/minute", key_func=user_or_ip_key)
+async def update_me(
+    request: Request,
+    body: UpdateProfileRequest,
+    user: UserProfile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set the current user's display name. Only full_name is editable here."""
+    user.full_name = body.full_name
+    await db.flush()
+    await db.refresh(user)
     return user
 
 

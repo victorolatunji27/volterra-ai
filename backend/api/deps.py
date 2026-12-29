@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from api.schemas import normalize_full_name
 from db.database import get_db
 from db.models import UserProfile
 
@@ -145,7 +146,9 @@ async def _create_profile(db: AsyncSession, user_id: uuid.UUID, payload: dict) -
         # digest or alert mail until an address is set.
         logger.warning("_create_profile: no email claim for %s — creating with empty email.", user_id)
 
-    profile = UserProfile(id=user_id, email=email, tier="free")
+    metadata = payload.get("user_metadata")
+    full_name = normalize_full_name(metadata.get("full_name")) if isinstance(metadata, dict) else None
+    profile = UserProfile(id=user_id, email=email, tier="free", full_name=full_name)
     db.add(profile)
     try:
         await db.flush()

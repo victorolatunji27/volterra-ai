@@ -6,8 +6,9 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { Sk } from "@/components/Skeleton";
 import { ThemeControls, useTheme } from "@/components/theme";
 import { ICONS, svgIcon } from "@/components/icons";
-import { DEMO_IDENTITY, identityFromMe } from "@/lib/account";
+import { DEMO_IDENTITY, PROFILE_UPDATED_EVENT, identityFromMe, identityFromSessionUser } from "@/lib/account";
 import { fetchMe } from "@/lib/api";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useWidth } from "@/lib/useWidth";
 
 const NAV_ITEMS: [string, string, keyof typeof ICONS][] = [
@@ -24,16 +25,37 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { ac } = useTheme();
   const w = useWidth();
   const narrow = w < 900;
-  // null while /me is in flight; falls back to the design's illustrative
-  // identity in demo mode (fetchMe returns null without a backend).
+  // null while /me is in flight. Demo identity only when Supabase isn't
+  // configured; on a real deployment a failed /me falls back to the signed-in
+  // session, so nobody ever sees someone else's name.
   const [identity, setIdentity] = useState<{ name: string; plan: string } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    fetchMe().then((me) => {
-      if (alive) setIdentity(me ? identityFromMe(me) : DEMO_IDENTITY);
-    });
-    return () => { alive = false; };
+    const load = async () => {
+      const me = await fetchMe();
+      if (me) return identityFromMe(me);
+      if (!isSupabaseConfigured) return DEMO_IDENTITY;
+      try {
+        const { data } = (await getSupabase()?.auth.getSession()) ?? { data: null };
+        if (data?.session?.user) return identityFromSessionUser(data.session.user);
+      } catch {
+        /* fall through to the neutral label */
+      }
+      return { name: "Account", plan: "" };
+    };
+    const run = () => {
+      load().then((id) => {
+        if (alive) setIdentity(id);
+      });
+    };
+    run();
+    // Settings fires this after a name change so the sidebar updates at once.
+    window.addEventListener(PROFILE_UPDATED_EVENT, run);
+    return () => {
+      alive = false;
+      window.removeEventListener(PROFILE_UPDATED_EVENT, run);
+    };
   }, [pathname]);
 
   return (
@@ -80,7 +102,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
               {identity ? (
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{identity.name}</div>
-                  <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>{identity.plan}</div>
+                  {identity.plan ? <div style={{ fontSize: 11.5, color: "var(--text-3)" }}>{identity.plan}</div> : null}
                 </div>
               ) : (
                 /* Skeleton rather than the demo name, so a real user never

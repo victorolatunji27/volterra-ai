@@ -111,21 +111,38 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     # A custom handler swallows the exception before Sentry's ASGI integration
     # sees it, so capture explicitly. No-op when Sentry isn't initialized.
     sentry_sdk.capture_exception(exc)
-    return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+    headers: dict[str, str] = {}
+    # This handler runs in Starlette's outermost middleware, outside
+    # CORSMiddleware, so a 500 would reach the browser with no CORS headers.
+    # The browser then hides the real status and shows only "Failed to fetch".
+    # Add the headers here so the frontend sees "Request failed (500)".
+    origin = request.headers.get("origin")
+    if origin and origin in allowed_origins:
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
+    return JSONResponse(
+        status_code=500, content={"detail": "Internal server error"}, headers=headers
+    )
 
 
 # ── CORS ─────────────────────────────────────────────────────────────────────
-# Only local dev and the production site; ALLOWED_ORIGINS overrides for other
-# deployments (e.g. a Vercel preview URL) without a code change.
+# Built-in list: local dev and every production address. ALLOWED_ORIGINS adds
+# more (e.g. a Vercel preview URL). It never removes these, so a stale env var
+# on Railway cannot lock the real site out of its own API.
 DEFAULT_ALLOWED_ORIGINS = (
     "http://localhost:3000,https://volterraai.net,https://www.volterraai.net,"
     "https://volterra-ai-phi.vercel.app"
 )
-allowed_origins = [
-    origin.strip()
-    for origin in os.getenv("ALLOWED_ORIGINS", DEFAULT_ALLOWED_ORIGINS).split(",")
-    if origin.strip()
-]
+allowed_origins = list(
+    dict.fromkeys(
+        origin.strip()
+        for origin in f"{DEFAULT_ALLOWED_ORIGINS},{os.getenv('ALLOWED_ORIGINS', '')}".split(",")
+        if origin.strip()
+    )
+)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,

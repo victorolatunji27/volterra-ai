@@ -7,17 +7,18 @@ import { useRouter } from "next/navigation";
 import { ACCENTS, AccentKey, useTheme } from "@/components/theme";
 import { Sk } from "@/components/Skeleton";
 import { useToast } from "@/components/toast";
-import { displayName, planLabel } from "@/lib/account";
-import { fetchMe, invalidateMe, Me } from "@/lib/api";
+import { displayName, notifyProfileUpdated, planLabel } from "@/lib/account";
+import { fetchMe, invalidateMe, Me, saveProfileName } from "@/lib/api";
 import { PAYWALL_ENABLED } from "@/lib/flags";
 import { resetAnalytics } from "@/lib/posthog";
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { useWidth } from "@/lib/useWidth";
 
 const mono = "var(--mono)";
 const card: React.CSSProperties = { borderRadius: 9, border: "1px solid var(--border)", background: "var(--surface)", padding: 24, boxShadow: "var(--shadow)" };
 
-// Illustrative account (design values) shown in demo mode / unauthenticated.
+// Illustrative account (design values), used only in demo mode (no Supabase
+// project configured). A real deployment never falls back to it.
 const DEMO_ACCOUNT = {
   name: "Alex Rivera",
   subtitle: "Pro plan · active",
@@ -37,14 +38,15 @@ function accountFromMe(me: Me) {
     : "—";
   return {
     // Shared with the sidebar so the two can't drift (lib/account.ts).
-    name: displayName(me.email),
+    name: displayName(me),
     subtitle: isPro ? `${planLabel(me.tier)} · active` : planLabel(me.tier),
     rows: [
       ["Email", me.email],
       // No billing fields on the backend yet — the price is display copy.
       ["Subscription tier", isPro ? "Pro · $29/mo" : "Free"],
       ["Member since", memberSince],
-      ["Next billing", isPro ? "Jul 1, 2026" : "—"],
+      // No billing integration yet, so there is no real date to show.
+      ["Next billing", "—"],
     ] as [string, string][],
   };
 }
@@ -57,8 +59,28 @@ export default function SettingsPage() {
   const { flash } = useToast();
   const w = useWidth();
   const narrow = w < 900;
-  const [account, setAccount] = useState(DEMO_ACCOUNT);
+  const [account, setAccount] = useState<typeof DEMO_ACCOUNT | null>(isSupabaseConfigured ? null : DEMO_ACCOUNT);
   const [accountLoading, setAccountLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savedName, setSavedName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const cleanDraft = nameDraft.trim().replace(/\s+/g, " ");
+  const canSaveName = Boolean(cleanDraft) && cleanDraft !== savedName && !savingName;
+
+  const saveName = async () => {
+    if (!canSaveName) return;
+    setSavingName(true);
+    const ok = await saveProfileName(cleanDraft);
+    setSavingName(false);
+    if (!ok) return; // apiSend already showed the error toast
+    setSavedName(cleanDraft);
+    setNameDraft(cleanDraft);
+    setAccount((a) => (a ? { ...a, name: cleanDraft } : a));
+    flash("Name updated");
+    notifyProfileUpdated();
+  };
 
   const signOut = async () => {
     const supabase = getSupabase();
@@ -75,7 +97,14 @@ export default function SettingsPage() {
     let alive = true;
     fetchMe()
       .then((me) => {
-        if (alive && me) setAccount(accountFromMe(me));
+        if (!alive) return;
+        if (me) {
+          setAccount(accountFromMe(me));
+          setNameDraft(me.full_name ?? "");
+          setSavedName(me.full_name ?? "");
+        } else if (isSupabaseConfigured) {
+          setLoadFailed(true);
+        }
       })
       .finally(() => {
         if (alive) setAccountLoading(false);
@@ -110,6 +139,11 @@ export default function SettingsPage() {
                 </div>
               ))}
             </>
+          ) : loadFailed || !account ? (
+            /* Real deployment and /me failed: say so instead of showing demo data. */
+            <div style={{ fontSize: 13.5, color: "var(--text-2)", lineHeight: 1.5, padding: "4px 0 6px" }}>
+              Couldn't load your account details. Check your connection and refresh the page.
+            </div>
           ) : (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 20, marginBottom: 6, borderBottom: "1px solid var(--border)" }}>
@@ -121,6 +155,31 @@ export default function SettingsPage() {
                   <div style={{ fontSize: 13, color: "var(--text-3)" }}>{account.subtitle}</div>
                 </div>
               </div>
+              {isSupabaseConfigured ? (
+                <div style={{ padding: "14px 0 16px", borderBottom: "1px solid var(--border)", marginBottom: 6 }}>
+                  <label htmlFor="settings-name" style={{ display: "block", fontSize: 13, color: "var(--text-3)", marginBottom: 8 }}>Display name</label>
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <input
+                      id="settings-name"
+                      type="text"
+                      autoComplete="name"
+                      maxLength={80}
+                      placeholder="Your name"
+                      value={nameDraft}
+                      onChange={(e) => setNameDraft(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") saveName(); }}
+                      style={{ flex: 1, minWidth: 0, fontFamily: "inherit", fontSize: 14, color: "var(--text)", background: "var(--surface-solid)", border: "1px solid var(--border-2)", borderRadius: 7, padding: "10px 12px" }}
+                    />
+                    <button
+                      onClick={saveName}
+                      disabled={!canSaveName}
+                      style={{ cursor: canSaveName ? "pointer" : "default", opacity: canSaveName ? 1 : 0.5, fontFamily: "inherit", fontSize: 13.5, fontWeight: 600, color: "#faf6ee", background: "linear-gradient(135deg,var(--a1),var(--a2))", border: "none", padding: "10px 18px", borderRadius: 7 }}
+                    >
+                      {savingName ? "Saving…" : "Save"}
+                    </button>
+                  </div>
+                </div>
+              ) : null}
               <div style={{ display: "flex", flexDirection: "column" }}>
                 {account.rows.map((r, i) => (
                   <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "13px 0", borderTop: i > 0 ? "1px solid var(--border)" : "none" }}>

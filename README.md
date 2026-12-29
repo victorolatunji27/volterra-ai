@@ -87,7 +87,7 @@ ENABLE_SCHEDULER=false python -m pytest tests/ -v
 | `SUPABASE_JWT_SECRET` | Yes (for auth routes) | Verifies user JWTs | Supabase → Settings → API → JWT Secret |
 | `RESEND_API_KEY` | No (email features) | Digest + alert emails | resend.com |
 | `SENTRY_DSN` | No | Error tracking; skipped if unset | sentry.io |
-| `ALLOWED_ORIGINS` | Yes (prod) | Comma-separated CORS origins | your Vercel URL |
+| `ALLOWED_ORIGINS` | No | Extra CORS origins, added to the built-in production list | a Vercel preview URL |
 | `ENVIRONMENT` | No | `development` / `production` | — |
 | `ENABLE_SCHEDULER` | No | Set `false` to run the API without APScheduler jobs | — |
 | `TRADIER_API_KEY` | Yes (prod) | Market-data source for options flow, quotes, and price history | developer.tradier.com |

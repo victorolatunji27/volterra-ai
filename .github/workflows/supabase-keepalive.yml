@@ -1,0 +1,43 @@
+# Keeps the free-tier Supabase project awake.
+#
+# Free Supabase projects auto-pause after 7 consecutive days with no API or
+# dashboard activity; a paused project 500s every DB endpoint until it is
+# manually restored. This workflow issues a real PostgREST query on a schedule
+# so the project never crosses that threshold.
+#
+# Runs every 3 days (well inside the 7-day window, with margin for GitHub's
+# scheduled-run delays) and on manual dispatch. The key below is the project's
+# PUBLISHABLE client key — the same value shipped in the frontend bundle
+# (NEXT_PUBLIC_SUPABASE_ANON_KEY), safe to commit. Rotate here if you rotate it.
+#
+# Note: GitHub disables cron workflows after 60 days with zero repo activity.
+# As long as the repo sees commits that will not happen; if the project ever
+# goes dormant, re-enable this workflow in the Actions tab.
+
+name: Supabase keep-alive
+
+on:
+  schedule:
+    - cron: "0 12 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Query PostgREST
+        env:
+          SUPABASE_URL: https://emherrynmdjjqvhxmhtz.supabase.co
+          SUPABASE_KEY: sb_publishable_qMgiE0tfxPJr1qW_T2POeA_vr76OuTr
+        run: |
+          code=$(curl -sS -o /tmp/body -w '%{http_code}' \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/flow_scans?select=id&limit=1")
+          echo "HTTP $code"
+          cat /tmp/body
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase keep-alive query failed (HTTP $code)"
+            exit 1
+          fi

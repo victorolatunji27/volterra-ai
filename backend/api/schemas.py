@@ -23,6 +23,22 @@ StrategyTag = Literal[
 Outcome = Literal["win", "loss", "scratch", "pending"]
 
 
+FULL_NAME_MAX = 80
+_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def normalize_full_name(value: object) -> Optional[str]:
+    """Trim, collapse whitespace, drop control characters and cap the length.
+
+    Returns None for anything that is not a usable name (blank, non-string).
+    Shared by the PATCH body validator and the first-request profile creation.
+    """
+    if not isinstance(value, str):
+        return None
+    cleaned = " ".join(_CONTROL_CHARS.sub(" ", value).split())[:FULL_NAME_MAX].strip()
+    return cleaned or None
+
+
 # ---------------------------------------------------------------------------
 # Response models
 # ---------------------------------------------------------------------------
@@ -78,6 +94,7 @@ class UserProfileResponse(BaseModel):
     id: UUID
     email: str
     tier: str
+    full_name: Optional[str] = None
     strategy_tags: Optional[list[str]] = None
     created_at: datetime
 
@@ -119,6 +136,20 @@ class UpdateJournalEntryRequest(BaseModel):
     expiry_date: Optional[date] = None
     outcome: Optional[Outcome] = None
     outcome_pnl_pct: Optional[float] = Field(None, ge=-100, le=10_000)
+
+
+class UpdateProfileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    full_name: str = Field(max_length=200)
+
+    @field_validator("full_name")
+    @classmethod
+    def _clean_name(cls, v: str) -> str:
+        cleaned = normalize_full_name(v)
+        if cleaned is None:
+            raise ValueError("Name cannot be blank.")
+        return cleaned
 
 
 class UpdateStrategyTagsRequest(BaseModel):

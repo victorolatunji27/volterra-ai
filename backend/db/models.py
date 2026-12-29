@@ -20,6 +20,7 @@ class UserProfile(Base):
     )
     email: Mapped[str] = mapped_column(String, nullable=False)
     tier: Mapped[str] = mapped_column(String, nullable=False, server_default="free")
+    full_name: Mapped[Optional[str]] = mapped_column(String, nullable=True)
     strategy_tags: Mapped[Optional[list[str]]] = mapped_column(ARRAY(String), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

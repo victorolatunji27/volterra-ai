@@ -175,7 +175,6 @@ def _preflight(origin: str):
         )
 
 
-@pytest.mark.skipif("ALLOWED_ORIGINS" in os.environ, reason="ALLOWED_ORIGINS overrides the defaults")
 @pytest.mark.parametrize(
     "origin", [VERCEL_ORIGIN, "https://volterraai.net", "https://www.volterraai.net"]
 )
@@ -185,7 +184,6 @@ def test_preflight_allows_production_origins(origin):
     assert res.headers.get("access-control-allow-origin") == origin
 
 
-@pytest.mark.skipif("ALLOWED_ORIGINS" in os.environ, reason="ALLOWED_ORIGINS overrides the defaults")
 @pytest.mark.parametrize(
     "origin", ["https://evil.example", "http://volterraai.net", "https://volterra-ai-evil.vercel.app"]
 )

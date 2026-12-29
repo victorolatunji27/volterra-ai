@@ -103,6 +103,7 @@ function AuthInner() {
   const params = useSearchParams();
   const { flash } = useToast();
   const [mode, setModeState] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "signin");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -174,6 +175,11 @@ function AuthInner() {
     }
 
     if (mode === "signup") {
+      const name = fullName.trim().replace(/\s+/g, " ");
+      if (!name) {
+        setError("Enter your name.");
+        return;
+      }
       if (!supabase) {
         setSignupDone(true);
         return;
@@ -182,9 +188,13 @@ function AuthInner() {
       const { error: err } = await supabase.auth.signUp({
         email,
         password,
-        // The confirmation link lands on /auth/callback, which trades the
-        // code for a session and drops them straight into the app.
-        options: { emailRedirectTo: `${window.location.origin}/auth/callback?next=/scan` },
+        options: {
+          // Stored as auth metadata; the user_profiles trigger copies it over.
+          data: { full_name: name },
+          // The confirmation link lands on /auth/callback, which trades the
+          // code for a session and drops them straight into the app.
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/scan`,
+        },
       });
       setBusy(false);
       if (err) {
@@ -256,6 +266,12 @@ function AuthInner() {
             </>
           ) : (
             <>
+              {mode === "signup" ? (
+                <div style={{ marginBottom: 16 }}>
+                  <label style={label} htmlFor="auth-name">Name</label>
+                  <input id="auth-name" type="text" autoComplete="name" maxLength={80} placeholder="Your name" style={inputStyle} value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </div>
+              ) : null}
               <div style={{ marginBottom: 16 }}>
                 <label style={label} htmlFor="auth-email">Email</label>
                 <input id="auth-email" type="email" placeholder="you@email.com" style={inputStyle} value={email} onChange={(e) => setEmail(e.target.value)} />
