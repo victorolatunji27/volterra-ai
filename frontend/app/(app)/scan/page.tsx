@@ -6,8 +6,15 @@ import { Spark } from "@/components/charts";
 import EmptyState, { ClockIcon } from "@/components/EmptyState";
 import SetupCard from "@/components/SetupCard";
 import { InlineError, Sk } from "@/components/Skeleton";
-import { fetchSetups } from "@/lib/api";
+import { fetchMe, fetchSetups } from "@/lib/api";
 import { DEMO_SETUPS, Setup } from "@/lib/demo";
+
+function greetingFor(hour: number): string {
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 
 const mono = "var(--mono)";
 
@@ -83,6 +90,16 @@ export default function ScanPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const alive = useRef(true);
+  const [greeting, setGreeting] = useState("Good morning");
+  const [firstName, setFirstName] = useState<string | null>(null);
+
+  useEffect(() => {
+    setGreeting(greetingFor(new Date().getHours()));
+    fetchMe().then((me) => {
+      const name = me?.full_name?.trim();
+      if (name) setFirstName(name.split(" ")[0]);
+    });
+  }, []);
 
   const load = useCallback(() => {
     setLoadError(null);
@@ -115,7 +132,7 @@ export default function ScanPage() {
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 14, marginBottom: 28 }}>
         <div style={{ flexShrink: 0 }}>
-          <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.12, letterSpacing: "-0.03em", margin: "0 0 6px", whiteSpace: "nowrap" }}>Good morning.</h1>
+          <h1 style={{ fontSize: 30, fontWeight: 600, lineHeight: 1.12, letterSpacing: "-0.03em", margin: "0 0 6px", whiteSpace: "nowrap" }}>{greeting}{firstName ? `, ${firstName}` : ""}.</h1>
           <p style={{ fontSize: 15.5, color: "var(--text-2)", margin: 0 }}>Here are today&apos;s top flow setups.</p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 14 }}>

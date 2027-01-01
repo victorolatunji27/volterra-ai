@@ -61,7 +61,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: "flex", minHeight: "100vh" }}>
       {/* SIDEBAR */}
-      <aside style={{ width: narrow ? 68 : 232, flexShrink: 0, borderRight: "1px solid var(--border)", background: "var(--surface)", backdropFilter: "var(--glass-blur)", WebkitBackdropFilter: "var(--glass-blur)", position: "sticky", top: 0, height: "100vh", display: "flex", flexDirection: "column", padding: "22px 14px", zIndex: 30 }}>
+      <aside style={{ width: narrow ? 68 : 232, flexShrink: 0, borderRight: "1px solid var(--border)", background: "var(--surface)", backdropFilter: "var(--glass-blur)", WebkitBackdropFilter: "var(--glass-blur)", position: "fixed", top: 0, left: 0, bottom: 0, display: "flex", flexDirection: "column", padding: "22px 14px", zIndex: 30 }}>
         <div onClick={() => router.push("/scan")} style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: 9, padding: "6px 8px", marginBottom: 26 }}>
           {!narrow ? (
             <>
@@ -119,7 +119,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* MAIN — every app view (/scan, /ticker/*, /journal, /analytics, …)
           renders inside the render-error boundary. */}
-      <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+      <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", marginLeft: narrow ? 68 : 232 }}>
         <div style={{ maxWidth: 1180, width: "100%", margin: "0 auto", padding: "34px 38px 80px" }}>
           <ErrorBoundary>{children}</ErrorBoundary>
         </div>
