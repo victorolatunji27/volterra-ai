@@ -56,6 +56,7 @@ class TickerBreakdown(BaseModel):
     ticker: str
     trade_count: int
     win_rate: float
+    avg_pnl_pct: float = 0.0  # default: answers cached before this field existed
 
 
 class EquityPoint(BaseModel):
@@ -240,6 +241,7 @@ async def get_by_ticker(
                 JournalEntry.ticker,
                 func.count().label("trade_count"),
                 func.sum(case((JournalEntry.outcome == "win", 1), else_=0)).label("wins"),
+                func.avg(JournalEntry.outcome_pnl_pct).label("avg_pnl"),
             )
             .where(*_resolved_filter(user.id))
             .group_by(JournalEntry.ticker)
@@ -253,6 +255,7 @@ async def get_by_ticker(
             ticker=row.ticker,
             trade_count=row.trade_count,
             win_rate=_win_rate(int(row.wins or 0), row.trade_count),
+            avg_pnl_pct=round(float(row.avg_pnl), 2) if row.avg_pnl is not None else 0.0,
         ).model_dump(mode="json")
         for row in rows
     ]

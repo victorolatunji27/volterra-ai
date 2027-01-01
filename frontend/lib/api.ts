@@ -341,11 +341,28 @@ export async function fetchJournal(): Promise<{ rows: JournalRow[]; demo: boolea
 
 export interface AnalyticsData {
   demo: boolean;
+  empty: boolean; // true when this user has no closed trades yet
   overview: typeof DEMO_ANALYTICS_OVERVIEW;
   equity: number[];
+  equityDates: [string, string];
   strategyPerf: StrategyPerf[];
   tickerPerf: [string, number][];
 }
+
+export const EMPTY_ANALYTICS: AnalyticsData = {
+  demo: false,
+  empty: true,
+  overview: {
+    totalTrades: "0", totalSub: "", totalSpark: [],
+    winRate: "—", winSub: "", winSpark: [],
+    avgPnl: "—", avgSub: "", avgSpark: [],
+    bestSetup: "—", bestSub: "", bestSpark: [],
+    overallWin: "—", equityPct: "—", equityBalance: "",
+  },
+  equity: [0, 0], equityDates: ["", ""], strategyPerf: [], tickerPerf: [],
+};
+
+const signed = (n: number) => `${n > 0 ? "+" : ""}${n}%`;
 
 const STRAT_COLOR: Record<string, string> = {
   Momentum: WIN, "Earnings Play": "#8b7bff", Breakout: "#33d6ea",
@@ -356,44 +373,43 @@ export async function fetchAnalytics(): Promise<AnalyticsData> {
   const [summary, byStrategy, byTicker, curve] = await Promise.all([
     apiGet<{ total_trades: number; resolved_trades: number; win_rate: number; avg_pnl_pct: number; best_setup: { ticker: string; pnl_pct: number } | null }>("/api/analytics/summary"),
     apiGet<{ strategy_type: string; trade_count: number; win_rate: number }[]>("/api/analytics/by-strategy"),
-    apiGet<{ ticker: string; trade_count: number; win_rate: number }[]>("/api/analytics/by-ticker"),
+    apiGet<{ ticker: string; trade_count: number; avg_pnl_pct: number }[]>("/api/analytics/by-ticker"),
     apiGet<{ date: string; cumulative_pnl_pct: number }[]>("/api/analytics/equity-curve"),
   ]);
-  if (summary && summary.resolved_trades > 0) {
+
+  // apiGet only returns null in demo mode. A real deployment throws instead.
+  if (!summary || !byStrategy || !byTicker || !curve) {
     return {
-      demo: false,
-      overview: {
-        ...DEMO_ANALYTICS_OVERVIEW,
-        totalTrades: String(summary.total_trades),
-        totalSub: `${summary.resolved_trades} resolved`,
-        winRate: `${summary.win_rate}%`,
-        winSub: "of resolved trades",
-        avgPnl: `${summary.avg_pnl_pct >= 0 ? "+" : ""}${summary.avg_pnl_pct}%`,
-        avgSub: "per closed trade",
-        bestSetup: summary.best_setup ? `+${summary.best_setup.pnl_pct}%` : "—",
-        bestSub: summary.best_setup?.ticker ?? "no wins yet",
-        overallWin: `${summary.win_rate}%`,
-      },
-      equity: curve && curve.length > 1 ? curve.map((p) => p.cumulative_pnl_pct) : DEMO_EQUITY,
-      strategyPerf: byStrategy && byStrategy.length > 0
-        ? byStrategy.map((s) => ({
-            n: STRAT_LABEL[s.strategy_type] ?? s.strategy_type,
-            t: s.trade_count,
-            w: Math.round(s.win_rate),
-            c: STRAT_COLOR[STRAT_LABEL[s.strategy_type] ?? s.strategy_type] ?? WIN,
-          }))
-        : DEMO_STRATEGY_PERF,
-      tickerPerf: byTicker && byTicker.length > 0
-        ? byTicker.slice(0, 5).map((t): [string, number] => [t.ticker, t.win_rate])
-        : DEMO_TICKER_PERF,
+      demo: true, empty: false,
+      overview: DEMO_ANALYTICS_OVERVIEW, equity: DEMO_EQUITY, equityDates: ["Mar", "Jun"],
+      strategyPerf: DEMO_STRATEGY_PERF, tickerPerf: DEMO_TICKER_PERF,
     };
   }
+
+  if (summary.resolved_trades === 0) return EMPTY_ANALYTICS;
+
+  const closed = summary.resolved_trades;
+  const last = curve.length ? curve[curve.length - 1].cumulative_pnl_pct : 0;
   return {
-    demo: true,
-    overview: DEMO_ANALYTICS_OVERVIEW,
-    equity: DEMO_EQUITY,
-    strategyPerf: DEMO_STRATEGY_PERF,
-    tickerPerf: DEMO_TICKER_PERF,
+    demo: false, empty: false,
+    overview: {
+      totalTrades: String(summary.total_trades), totalSub: `${closed} closed`, totalSpark: [],
+      winRate: `${summary.win_rate}%`, winSub: "of closed trades", winSpark: [],
+      avgPnl: signed(summary.avg_pnl_pct), avgSub: "per closed trade", avgSpark: [],
+      bestSetup: summary.best_setup ? signed(summary.best_setup.pnl_pct) : "—",
+      bestSub: summary.best_setup?.ticker ?? "", bestSpark: [],
+      overallWin: `${summary.win_rate}%`,
+      equityPct: signed(last),
+      equityBalance: `${closed} closed trade${closed === 1 ? "" : "s"}`,
+    },
+    // Start from 0 so that a single closed trade still draws a line.
+    equity: [0, ...curve.map((p) => p.cumulative_pnl_pct)],
+    equityDates: curve.length ? [fmtExpiry(curve[0].date), fmtExpiry(curve[curve.length - 1].date)] : ["", ""],
+    strategyPerf: byStrategy.map((s) => {
+      const n = STRAT_LABEL[s.strategy_type] ?? "Untagged";
+      return { n, t: s.trade_count, w: Math.round(s.win_rate), c: STRAT_COLOR[n] ?? "#8b93a8" };
+    }),
+    tickerPerf: byTicker.slice(0, 5).map((t): [string, number] => [t.ticker, t.avg_pnl_pct]),
   };
 }
 

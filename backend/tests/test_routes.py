@@ -555,14 +555,14 @@ def test_analytics_by_ticker_ranks_and_computes_win_rate(client, no_analytics_ca
     app.dependency_overrides[get_current_user] = _fake_user
     app.dependency_overrides[get_db] = _db_returning(
         _FakeResult(all=[
-            SimpleNamespace(ticker="NVDA", trade_count=4, wins=3),
-            SimpleNamespace(ticker="META", trade_count=2, wins=1),
+            SimpleNamespace(ticker="NVDA", trade_count=4, wins=3, avg_pnl=6.254),
+            SimpleNamespace(ticker="META", trade_count=2, wins=1, avg_pnl=None),
         ])
     )
     body = client.get("/api/analytics/by-ticker").json()
     assert body == [
-        {"ticker": "NVDA", "trade_count": 4, "win_rate": 75.0},
-        {"ticker": "META", "trade_count": 2, "win_rate": 50.0},
+        {"ticker": "NVDA", "trade_count": 4, "win_rate": 75.0, "avg_pnl_pct": 6.25},
+        {"ticker": "META", "trade_count": 2, "win_rate": 50.0, "avg_pnl_pct": 0.0},
     ]
 
 

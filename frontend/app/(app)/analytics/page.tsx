@@ -6,26 +6,22 @@ import { Spark, Area, Donut } from "@/components/charts";
 import PaywallGate from "@/components/PaywallGate";
 import { InlineError, Sk, SkCard } from "@/components/Skeleton";
 import { useToast } from "@/components/toast";
-import { fetchAnalytics, AnalyticsData } from "@/lib/api";
-import { DEMO_ANALYTICS_OVERVIEW, DEMO_EQUITY, DEMO_STRATEGY_PERF, DEMO_TICKER_PERF } from "@/lib/demo";
+import { useRouter } from "next/navigation";
+import EmptyState, { BookmarkIcon } from "@/components/EmptyState";
+import { AnalyticsData, EMPTY_ANALYTICS, fetchAnalytics } from "@/lib/api";
 import { useWidth } from "@/lib/useWidth";
 
 const mono = "var(--mono)";
 const card: React.CSSProperties = { borderRadius: 9, border: "1px solid var(--border)", background: "var(--surface)", padding: 24, boxShadow: "var(--shadow)" };
 
 export default function AnalyticsPage() {
+  const router = useRouter();
   const { ac } = useTheme();
   const { flash } = useToast();
   const w = useWidth();
   const mid = w < 1180;
   const narrow = w < 900;
-  const [data, setData] = useState<AnalyticsData>({
-    demo: true,
-    overview: DEMO_ANALYTICS_OVERVIEW,
-    equity: DEMO_EQUITY,
-    strategyPerf: DEMO_STRATEGY_PERF,
-    tickerPerf: DEMO_TICKER_PERF,
-  });
+  const [data, setData] = useState<AnalyticsData>(EMPTY_ANALYTICS);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -43,14 +39,15 @@ export default function AnalyticsPage() {
   }, [reloadKey]);
 
   const o = data.overview;
+  const tone = (v: string) => (v.startsWith("+") ? WIN : v.startsWith("-") ? LOSS : "var(--text)");
   const overviewCards = [
     { l: "Total trades", v: o.totalTrades, s: o.totalSub, c: "var(--text)", sp: o.totalSpark, sc: ac.a1 },
-    { l: "Win rate", v: o.winRate, s: o.winSub, c: WIN, sp: o.winSpark, sc: WIN },
-    { l: "Average P&L", v: o.avgPnl, s: o.avgSub, c: WIN, sp: o.avgSpark, sc: WIN },
-    { l: "Best setup", v: o.bestSetup, s: o.bestSub, c: WIN, sp: o.bestSpark, sc: WIN },
+    { l: "Win rate", v: o.winRate, s: o.winSub, c: "var(--text)", sp: o.winSpark, sc: WIN },
+    { l: "Average P&L", v: o.avgPnl, s: o.avgSub, c: tone(o.avgPnl), sp: o.avgSpark, sc: WIN },
+    { l: "Best setup", v: o.bestSetup, s: o.bestSub, c: tone(o.bestSetup), sp: o.bestSpark, sc: WIN },
   ];
   const segs = data.strategyPerf.map((s) => ({ value: s.t, color: s.c }));
-  const maxPerf = Math.max(...data.tickerPerf.map((d) => Math.abs(d[1])));
+  const maxPerf = Math.max(1, ...data.tickerPerf.map((d) => Math.abs(d[1])));
   const bullets = [
     "Momentum setups outperform earnings trades by 18% on realized return.",
     "Your win rate climbs to 74% when IV rank is below 55 at entry.",
@@ -87,6 +84,14 @@ export default function AnalyticsPage() {
         </>
       ) : loadError ? (
         <InlineError message={loadError} onRetry={() => { setLoading(true); setReloadKey((k) => k + 1); }} />
+      ) : data.empty ? (
+        <EmptyState
+          icon={<BookmarkIcon />}
+          heading="No closed trades yet"
+          body="Save a setup from the daily scan, then record its result in your journal. Your real numbers appear here."
+          actionLabel="Open your journal"
+          onAction={() => router.push("/journal")}
+        />
       ) : (
       <>
       <div style={{ display: "grid", gridTemplateColumns: mid ? "repeat(2,1fr)" : "repeat(4,1fr)", gap: 16, marginBottom: 18 }}>
@@ -99,7 +104,7 @@ export default function AnalyticsPage() {
                 <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 7 }}>{c.s}</div>
               </div>
               <div style={{ marginBottom: 2 }}>
-                <Spark data={c.sp} color={c.sc} w={68} h={30} />
+                {c.sp.length > 1 ? <Spark data={c.sp} color={c.sc} w={68} h={30} /> : null}
               </div>
             </div>
           </div>
@@ -112,16 +117,16 @@ export default function AnalyticsPage() {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 18 }}>
             <div>
               <div style={{ fontSize: 14, fontWeight: 600 }}>Equity curve</div>
-              <div style={{ fontSize: 12.5, color: "var(--text-3)", marginTop: 3 }}>Hypothetical · $10k base · last 90 days</div>
+              <div style={{ fontSize: 12.5, color: "var(--text-3)", marginTop: 3 }}>Running total of each closed trade&apos;s return</div>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontFamily: mono, fontSize: 20, fontWeight: 600, color: WIN }}>{o.equityPct}</div>
+              <div style={{ fontFamily: mono, fontSize: 20, fontWeight: 600, color: tone(o.equityPct)}}>{o.equityPct}</div>
               <div style={{ fontSize: 11.5, color: "var(--text-3)", marginTop: 3 }}>{o.equityBalance}</div>
             </div>
           </div>
           <Area data={data.equity} color={ac.a1} w={640} h={210} />
           <div style={{ display: "flex", justifyContent: "space-between", marginTop: 10, fontSize: 11, fontFamily: mono, color: "var(--text-3)" }}>
-            {["Mar", "Apr", "May", "Jun"].map((m) => <span key={m}>{m}</span>)}
+            <span>{data.equityDates[0]}</span><span>{data.equityDates[1]}</span>
           </div>
         </div>
 
@@ -160,7 +165,7 @@ export default function AnalyticsPage() {
         {/* Ticker performance */}
         <div style={card}>
           <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 2 }}>Ticker performance</div>
-          <div style={{ fontSize: 12.5, color: "var(--text-3)", marginBottom: 20 }}>Realized P&amp;L by symbol</div>
+          <div style={{ fontSize: 12.5, color: "var(--text-3)", marginBottom: 20 }}>Average return per closed trade</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 15 }}>
             {data.tickerPerf.map((d, i) => {
               const pos = d[1] >= 0;

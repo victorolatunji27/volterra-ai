@@ -8,6 +8,7 @@ import { useToast } from "@/components/toast";
 import { tagFor } from "@/lib/tags";
 import { apiSend } from "@/lib/api";
 import { track } from "@/lib/posthog";
+import { isSupabaseConfigured } from "@/lib/supabase";
 import type { Setup } from "@/lib/demo";
 
 const mono = "var(--mono)";
@@ -28,12 +29,15 @@ export default function SetupCard({ s }: { s: Setup }) {
   const up = (s.chg ?? 0) >= 0;
 
   const save = async () => {
-    // Best-effort API save; the toast fires either way (demo parity).
-    apiSend("/api/journal", "POST", { ticker: s.t, ai_summary_id: s.summaryId ?? null }).then(
-      (ok) => { if (ok) track("setup_saved", { ticker: s.t, strategy_tag: s.tag }); }
-    );
-    flash(`${s.t} saved to your journal`);
-  };
+  const ok = await apiSend("/api/journal", "POST", {
+    ticker: s.t,
+    ai_summary_id: s.summaryId ?? null,
+    strategy_type: s.tag,
+    entry_price: s.price > 0 ? s.price : null,
+  });
+  if (ok) track("setup_saved", { ticker: s.t, strategy_tag: s.tag });
+  if (ok || !isSupabaseConfigured) flash(`${s.t} saved to your journal`);
+};
 
   return (
     <div style={{ position: "relative", borderRadius: 9, border: "1px solid var(--border)", background: "var(--surface)", backdropFilter: "var(--glass-blur)", WebkitBackdropFilter: "var(--glass-blur)", boxShadow: "var(--shadow)", padding: 24, overflow: "hidden" }}>

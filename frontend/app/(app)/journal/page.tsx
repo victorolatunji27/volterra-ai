@@ -7,8 +7,8 @@ import { useToast } from "@/components/toast";
 import { ICONS, svgIcon } from "@/components/icons";
 import EmptyState, { BookmarkIcon } from "@/components/EmptyState";
 import { InlineError, Sk } from "@/components/Skeleton";
-import { fetchJournal, apiSend } from "@/lib/api";
-import { track } from "@/lib/posthog";
+import CloseTrade from "@/components/CloseTrade";
+import { fetchJournal } from "@/lib/api";
 import { DEMO_JOURNAL, JournalRow } from "@/lib/demo";
 import { useWidth } from "@/lib/useWidth";
 
@@ -68,14 +68,7 @@ export default function JournalPage() {
     ["Best trade", best ? `+${best.pnl}%` : "—", best ? `${best.t} · ${best.strat}` : "no wins yet", WIN],
   ];
 
-  const resolveTrade = (d: JournalRow) => {
-    if (d.id) {
-      apiSend(`/api/journal/${d.id}`, "PATCH", { outcome: "win", outcome_pnl_pct: d.pnl }).then(
-        (ok) => { if (ok) track("outcome_marked", { ticker: d.t, outcome: "win", pnl_pct: d.pnl }); }
-      );
-    }
-    flash(`${d.t} marked resolved`);
-  };
+  
 
   return (
     <>
@@ -188,9 +181,7 @@ export default function JournalPage() {
                         <button onClick={(e) => { e.stopPropagation(); flash(`${d.t} note updated`); }} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 500, color: "var(--text)", background: "var(--surface)", border: "1px solid var(--border-2)", padding: "8px 14px", borderRadius: 9 }}>
                           Edit note
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); resolveTrade(d); }} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 12.5, fontWeight: 600, color: "#faf6ee", background: "linear-gradient(135deg,var(--a1),var(--a2))", border: "none", padding: "8px 14px", borderRadius: 9 }}>
-                          Resolve trade
-                        </button>
+                        {d.id ? <CloseTrade key={`${d.id}:${d.status}:${d.pnl}`} d={d} onSaved={() => setReloadKey((k) => k + 1)} /> : null}
                       </div>
                     </div>
                   </div>
