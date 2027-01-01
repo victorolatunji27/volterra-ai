@@ -8,7 +8,7 @@ import { ACCENTS, AccentKey, useTheme } from "@/components/theme";
 import { Sk } from "@/components/Skeleton";
 import { useToast } from "@/components/toast";
 import { displayName, notifyProfileUpdated, planLabel } from "@/lib/account";
-import { fetchMe, invalidateMe, Me, saveProfileName } from "@/lib/api";
+import { apiSend, fetchMe, invalidateMe, Me, saveProfileName } from "@/lib/api";
 import { PAYWALL_ENABLED } from "@/lib/flags";
 import { resetAnalytics } from "@/lib/posthog";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -82,6 +82,15 @@ export default function SettingsPage() {
     notifyProfileUpdated();
   };
 
+  const [testing, setTesting] = useState(false);
+
+  const sendTestEmail = async() => {
+    setTesting(true);
+    const ok = await apiSend("/api/users/me/test-alert", "POST");
+    setTesting(false);
+    if (ok) flash("Test email sent. Check your inbox and spam");
+  };
+
   const signOut = async () => {
     const supabase = getSupabase();
     if (supabase) await supabase.auth.signOut();
@@ -92,6 +101,8 @@ export default function SettingsPage() {
     flash("Signed out");
     router.push("/");
   };
+
+  
 
   useEffect(() => {
     let alive = true;
@@ -199,6 +210,15 @@ export default function SettingsPage() {
                 Manage subscription
               </button>
             ) : null}
+            {isSupabaseConfigured ? (
+            <button
+              onClick={sendTestEmail}
+              disabled={testing}
+              style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 500, color: "var(--text-2)", background: "var(--surface-2)", border: "1px solid var(--border-2)", padding: "10px 18px", borderRadius: 7 }}
+            >
+              {testing ? "Sending…" : "Send test email"}
+            </button>
+          ) : null}
             <button onClick={signOut} style={{ cursor: "pointer", fontFamily: "inherit", fontSize: 13.5, fontWeight: 500, color: "var(--text-2)", background: "var(--surface-2)", border: "1px solid var(--border-2)", padding: "10px 18px", borderRadius: 7 }}>
               Sign out
             </button>
