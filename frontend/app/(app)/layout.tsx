@@ -1,6 +1,7 @@
 "use client";
 // App shell — sidebar navigation + main column, per the design's isApp section.
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import ErrorBoundary from "@/components/ErrorBoundary";
@@ -96,7 +97,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", gap: 12 }}>
           <ThemeControls />
           {!narrow ? (
-            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: 10, borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface-2)" }}>
+            <Link href="/settings" title="Open settings" style={{ display: "flex", alignItems: "center", gap: 10, padding: 10, borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface-2)" }}>
               <Avatar name={identity?.name ?? ""} path={identity?.avatarPath} size={32} />
               {identity ? (
                 <div style={{ minWidth: 0 }}>
@@ -111,7 +112,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                   <Sk h={9} w="45%" />
                 </div>
               )}
-            </div>
+            </Link>
           ) : null}
         </div>
       </aside>
