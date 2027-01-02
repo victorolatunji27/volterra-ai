@@ -3,6 +3,7 @@
 # No real API calls are made: the Anthropic SDK is mocked with unittest.mock,
 # and the Upstash cache helpers are patched to behave as a permanent miss.
 import json
+from datetime import date
 import uuid
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -545,7 +546,7 @@ async def test_weekly_review_generates_and_caches():
     ) as claude:
         result = await generate_weekly_review(uuid.uuid4(), db)  # type: ignore[arg-type]
 
-    assert result == review
+    assert result == {**review, "generated_at": date.today().isoformat()}
     # Called with the weekly-review model, and cached for 7 days
     assert claude.await_args.kwargs["model"] == "claude-sonnet-4-6"
     set_mock.assert_awaited_once()

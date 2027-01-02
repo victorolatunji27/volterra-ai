@@ -27,13 +27,13 @@ MIN_RESOLVED_TRADES = 3
 
 RESOLVED_OUTCOMES = ("win", "loss", "scratch")
 
-REVIEW_KEYS = {"headline", "bullets", "generated_at"}
+REVIEW_KEYS = {"headline", "bullets"}
 
 REVIEW_SYSTEM_PROMPT = (
     "You are a performance coach reviewing a trader's week. Given their "
     "resolved trades, write a 3-5 sentence recap: what worked, what didn't, "
     "and one specific pattern to act on. Be direct. No fluff. Return JSON: "
-    "{headline: str, bullets: [str, str, str], generated_at: str (ISO date)}"
+    "{headline: str, bullets: [str, str, str]}"
 )
 
 EMPTY_REVIEW: dict = {"headline": None, "bullets": [], "generated_at": None}
@@ -133,13 +133,23 @@ async def generate_weekly_review(user_id: UUID, db: AsyncSession) -> dict:
         return dict(EMPTY_REVIEW)
 
     result = _parse_json_block(raw)
-    if not isinstance(result, dict) or not REVIEW_KEYS <= result.keys():
+    if (
+        not isinstance(result, dict)
+        or not REVIEW_KEYS <= result.keys()
+        or not isinstance(result["bullets"], list)
+    ):
         logger.error(
             "generate_weekly_review(%s): invalid JSON response: %r", user_id, raw[:300]
         )
         await cache_set_json(cache_key, dict(EMPTY_REVIEW), ttl_seconds=EMPTY_REVIEW_TTL)
         return dict(EMPTY_REVIEW)
 
+    # Claude doesn't know today's date, so stamp it here instead of asking.
+    result = {
+        "headline": str(result["headline"]),
+        "bullets": [str(b) for b in result["bullets"]][:3],
+        "generated_at": date.today().isoformat(),
+    }
     await cache_set_json(cache_key, result, ttl_seconds=REVIEW_CACHE_TTL)
 
     logger.info(

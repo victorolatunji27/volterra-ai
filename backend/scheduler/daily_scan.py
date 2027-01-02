@@ -566,7 +566,7 @@ def initialize_scheduler():
     )
     scheduler.add_job(
         run_weekly_reviews,
-        CronTrigger(day_of_week="sun", hour=8, minute=0),
+        CronTrigger(day_of_week="mon", hour=8, minute=0),
         id="weekly_reviews",
         misfire_grace_time=3600,
     )

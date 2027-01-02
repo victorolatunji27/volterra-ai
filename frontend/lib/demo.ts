@@ -91,6 +91,16 @@ export const DEMO_ANALYTICS_OVERVIEW = {
   equityPct: "+62.0%", equityBalance: "$16,200 balance",
 };
 
+export const DEMO_WEEKLY_REVIEW = {
+  headline: "Your momentum setups are outperforming your earnings trades by 18%. Lean into what is working.",
+  bullets: [
+    "Momentum setups outperform earnings trades by 18% on realized return.",
+    "Your win rate climbs to 74% when IV rank is below 55 at entry.",
+    "Trades held past expiry week underperform. Consider trimming earlier.",
+  ],
+  generated_at: null as string | null,
+};
+
 export const DEMO_NEWS_TEASER: [string, string, string][] = [
   ["Reuters", "2h", "NVIDIA unveils next-gen Rubin platform at GTC"],
   ["Bloomberg", "5h", "Hyperscaler capex lifts AI chip demand outlook"],

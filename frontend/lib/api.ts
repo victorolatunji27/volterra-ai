@@ -15,7 +15,7 @@ import { apiTimeoutMessage, apiUnreachableMessage, isNetworkError, isTimeoutErro
 import {
   DEMO_SETUPS, DEMO_JOURNAL, DEMO_TICKER_SERIES, DEMO_EQUITY,
   DEMO_STRATEGY_PERF, DEMO_TICKER_PERF, DEMO_ANALYTICS_OVERVIEW,
-  DEMO_AI_BLOCKS,
+  DEMO_AI_BLOCKS, DEMO_WEEKLY_REVIEW,
   Setup, JournalRow, StrategyPerf,
 } from "./demo";
 import { WIN, LOSS, WARN } from "@/components/theme";
@@ -411,6 +411,17 @@ export async function fetchAnalytics(): Promise<AnalyticsData> {
     }),
     tickerPerf: byTicker.slice(0, 5).map((t): [string, number] => [t.ticker, t.avg_pnl_pct]),
   };
+}
+
+/** headline is null when there is no review this week. */
+export interface WeeklyReview {
+  headline: string | null;
+  bullets: string[];
+  generated_at: string | null;
+}
+
+export async function fetchWeeklyReview(): Promise<WeeklyReview> {
+  return (await apiGet<WeeklyReview>("/api/analytics/weekly-review")) ?? DEMO_WEEKLY_REVIEW;
 }
 
 // ---------------------------------------------------------------------------
