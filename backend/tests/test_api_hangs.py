@@ -231,7 +231,7 @@ def test_ready_reports_missing_migration(monkeypatch):
     body = res.json()
     assert res.status_code == 503
     assert body["database"] == "ok"
-    assert "004" in body["profiles_table"]
+    assert "005" in body["profiles_table"]
 
 
 def test_ready_reports_bad_supabase_url(monkeypatch):

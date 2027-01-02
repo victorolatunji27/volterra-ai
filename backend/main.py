@@ -174,11 +174,11 @@ async def _check_database() -> tuple[str, str]:
     try:
         async with engine.connect() as conn:
             try:
-                await conn.execute(text("SELECT id, full_name FROM user_profiles LIMIT 1"))
+                await conn.execute(text("SELECT id, full_name, avatar_path FROM user_profiles LIMIT 1"))
             except Exception as exc:  # noqa: BLE001
                 name = type(exc).__name__
                 if "Undefined" in name or "ProgrammingError" in name:
-                    return "ok", f"error ({name}): run migrations 001-004 in Supabase"
+                    return "ok", f"error ({name}): run migrations 001-005 in Supabase"
                 return "ok", f"error ({name})"
         return "ok", "ok"
     except Exception as exc:  # noqa: BLE001

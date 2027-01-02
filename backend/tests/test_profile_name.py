@@ -47,6 +47,7 @@ def _fake_user(full_name=None) -> MagicMock:
     user.email = "ada@example.com"
     user.tier = "free"
     user.full_name = full_name
+    user.avatar_path = None
     user.strategy_tags = []
     user.created_at = datetime.now(tz=timezone.utc)
     return user

@@ -39,8 +39,14 @@ async def update_me(
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Set the current user's display name. Only full_name is editable here."""
-    user.full_name = body.full_name
+    """Set the current user's display name or picture. Nothing else is editable here."""
+    updates = body.model_dump(exclude_unset=True)
+    path = updates.get("avatar_path")
+    # This stops a profile from pointing at someone else's picture.
+    if path and not path.startswith(f"{user.id}/"):
+        raise HTTPException(status_code=422, detail="Picture must be in your own folder")
+    for field, value in updates.items():
+        setattr(user, field, value)
     await db.flush()
     await db.refresh(user)
     return user

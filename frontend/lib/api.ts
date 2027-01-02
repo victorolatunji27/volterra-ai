@@ -432,6 +432,7 @@ export interface Me {
   id: string;
   email: string;
   full_name: string | null;
+  avatar_path: string | null;
   tier: string;
   created_at: string;
   strategy_tags: string[] | null;
@@ -465,6 +466,13 @@ export function invalidateMe(): void {
 /** PATCH /api/users/me — set the display name. False on failure (already toasted). */
 export async function saveProfileName(fullName: string): Promise<boolean> {
   const ok = await apiSend("/api/users/me", "PATCH", { full_name: fullName });
+  if (ok) invalidateMe();
+  return ok;
+}
+
+/** Point the profile at a picture, or null to remove it. */
+export async function saveAvatarPath(path: string | null): Promise<boolean> {
+  const ok = await apiSend("/api/users/me", "PATCH", { avatar_path: path });
   if (ok) invalidateMe();
   return ok;
 }

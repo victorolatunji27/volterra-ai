@@ -5,6 +5,8 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ACCENTS, AccentKey, useTheme } from "@/components/theme";
+import Avatar from "@/components/Avatar";
+import AvatarUpload from "@/components/AvatarUpload";
 import { Sk } from "@/components/Skeleton";
 import { useToast } from "@/components/toast";
 import { displayName, notifyProfileUpdated, planLabel } from "@/lib/account";
@@ -63,6 +65,7 @@ export default function SettingsPage() {
   const [accountLoading, setAccountLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
+  const [avatarPath, setAvatarPath] = useState<string | null>(null);
   const [savedName, setSavedName] = useState("");
   const [savingName, setSavingName] = useState(false);
 
@@ -113,6 +116,7 @@ export default function SettingsPage() {
           setAccount(accountFromMe(me));
           setNameDraft(me.full_name ?? "");
           setSavedName(me.full_name ?? "");
+          setAvatarPath(me.avatar_path ?? null);
         } else if (isSupabaseConfigured) {
           setLoadFailed(true);
         }
@@ -158,13 +162,12 @@ export default function SettingsPage() {
           ) : (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: 14, paddingBottom: 20, marginBottom: 6, borderBottom: "1px solid var(--border)" }}>
-                <div style={{ width: 48, height: 48, borderRadius: "50%", background: "linear-gradient(135deg,var(--a1),var(--a3))", display: "grid", placeItems: "center", fontSize: 18, fontWeight: 600, color: "#faf6ee" }}>
-                  {account.name.charAt(0).toUpperCase()}
-                </div>
+                <Avatar name={account.name} path={avatarPath} size={48} />
                 <div>
                   <div style={{ fontSize: 15, fontWeight: 600 }}>{account.name}</div>
                   <div style={{ fontSize: 13, color: "var(--text-3)" }}>{account.subtitle}</div>
                 </div>
+                {isSupabaseConfigured ? <AvatarUpload path={avatarPath} onChange={setAvatarPath} /> : null}
               </div>
               {isSupabaseConfigured ? (
                 <div style={{ padding: "14px 0 16px", borderBottom: "1px solid var(--border)", marginBottom: 6 }}>

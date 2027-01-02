@@ -4,7 +4,7 @@ from datetime import date, datetime
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from strategies import STRATEGY_TAG_SET
 
@@ -95,6 +95,7 @@ class UserProfileResponse(BaseModel):
     email: str
     tier: str
     full_name: Optional[str] = None
+    avatar_path: Optional[str] = None
     strategy_tags: Optional[list[str]] = None
     created_at: datetime
 
@@ -141,11 +142,20 @@ class UpdateJournalEntryRequest(BaseModel):
 class UpdateProfileRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    full_name: str = Field(max_length=200)
+    # Both optional so each can be saved alone. Sending avatar_path: null
+    # removes the picture.
+    full_name: Optional[str] = Field(None, max_length=200)
+    avatar_path: Optional[str] = Field(None, pattern=r"^[0-9a-f-]{36}/[0-9]{1,16}\.jpg$")
+
+    @model_validator(mode="after")
+    def _not_empty(self) -> "UpdateProfileRequest":
+        if not self.model_fields_set:
+            raise ValueError("Nothing to update.")
+        return self
 
     @field_validator("full_name")
     @classmethod
-    def _clean_name(cls, v: str) -> str:
+    def _clean_name(cls, v: Optional[str]) -> str:
         cleaned = normalize_full_name(v)
         if cleaned is None:
             raise ValueError("Name cannot be blank.")

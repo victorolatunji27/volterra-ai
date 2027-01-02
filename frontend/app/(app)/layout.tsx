@@ -2,6 +2,7 @@
 // App shell — sidebar navigation + main column, per the design's isApp section.
 import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import Avatar from "@/components/Avatar";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { Sk } from "@/components/Skeleton";
 import { ThemeControls, useTheme } from "@/components/theme";
@@ -28,13 +29,13 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   // null while /me is in flight. Demo identity only when Supabase isn't
   // configured; on a real deployment a failed /me falls back to the signed-in
   // session, so nobody ever sees someone else's name.
-  const [identity, setIdentity] = useState<{ name: string; plan: string } | null>(null);
+  const [identity, setIdentity] = useState<{ name: string; plan: string; avatarPath?: string | null } | null>(null);
 
   useEffect(() => {
     let alive = true;
     const load = async () => {
       const me = await fetchMe();
-      if (me) return identityFromMe(me);
+      if (me) return { ...identityFromMe(me), avatarPath: me.avatar_path };
       if (!isSupabaseConfigured) return DEMO_IDENTITY;
       try {
         const { data } = (await getSupabase()?.auth.getSession()) ?? { data: null };
@@ -96,9 +97,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <ThemeControls />
           {!narrow ? (
             <div style={{ display: "flex", alignItems: "center", gap: 10, padding: 10, borderRadius: 7, border: "1px solid var(--border)", background: "var(--surface-2)" }}>
-              <div style={{ width: 32, height: 32, borderRadius: "50%", background: "linear-gradient(135deg,var(--a1),var(--a3))", display: "grid", placeItems: "center", fontSize: 13, fontWeight: 600, color: "#faf6ee", flexShrink: 0 }}>
-                {identity ? identity.name.charAt(0).toUpperCase() : ""}
-              </div>
+              <Avatar name={identity?.name ?? ""} path={identity?.avatarPath} size={32} />
               {identity ? (
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{identity.name}</div>
